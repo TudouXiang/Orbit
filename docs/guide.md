@@ -30,7 +30,7 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](../deploy/lubanc
 
 普通用户运行时默认关闭面板密码。在「账号与登录」中启用并保存后，浏览器会要求使用新账号登录。启用时只保存加盐的密码摘要。关闭后移除凭据。本机管理需已验证操作密钥，已绑定的 Tailscale 管理设备直接进入设置。启动环境指定的密码和管理员运行时的登录由启动方式控制。
 
-若忘记自行设置的面板密码，设备管理员可以先停止 Orbit，移走配置文件旁的 `services.json.account`，再启动并重新设置。请保留 `services.json.owner` 以及 `operator.key`。管理插件原生账号请参阅 [File Browser 和 ntfy 账号权限](../plugin_accounts.md)。
+若忘记自行设置的面板密码，设备管理员可以先停止 Orbit，移走配置文件旁的 `services.json.account`，再启动并重新设置。请保留 `services.json.owner` 以及 `operator.key`。管理插件原生账号请参阅 [File Browser 和 ntfy 账号权限](plugin-accounts.md)。
 
 ### Magpie 与原 Harbor 入口
 
@@ -80,20 +80,20 @@ Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保
 
 ## 工作台
 
-在「工作台 → 设备」中选择同一 Tailscale 账号下的 Orbit 主机，查看服务和资源状态。具体条件见 [多设备管理](../fleet.md)。在「工作台 → 诊断」中可以查看故障前后快照，并将恢复方案保存到[本机故障知识库](../HEALTH.md)。
+在「工作台 → 设备」中选择同一 Tailscale 账号下的 Orbit 主机，查看服务和资源状态。具体条件见 [多设备管理](fleet.md)。在「工作台 → 诊断」中可以查看故障前后快照，并将恢复方案保存到[本机故障知识库](health.md)。
 
 打开面板时先加载一份完整状态，随后通过同源事件流接收变化字段。切到后台后暂停，断线时自动轮询并重试。
 
 在顶栏选择「工作台」。工具、插件、网络、设备、诊断与自动化按需加载。首屏不连接第三方工具。本机控制台没有登录密码时，部分功能会要求选择配置目录的 `operator.key`，验证只在当前标签页保留。
 
-- [插件管理](../PLUGINS.md) 里可以启用或停用工具、导入和回退带检查规则的插件、维护网页入口、查看关联实例。可导入 [Ollama 模型库清单](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/examples/ollama.json) 试用。插件开关控制 Orbit 的集成功能，程序启停单独操作。
-- [本机工具与启停](../TOOLS_RUNTIME.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](../LOCAL_BINDINGS.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/healthchecks/README.md) 和 [Ollama](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/ollama/README.md)。
-- [工具集成与故障诊断](../INTEGRATIONS.md) 包含工具接入说明、服务监测、依赖、自愈、处理笔记和 AI 分析。按 Ctrl+K 输入「接入 Forgejo」或「6767 打不开」，也可从服务行的「…」发起诊断。
-- [Mihomo 控制台](../MIHOMO.md) 支持在工作台查看实时流量、选择节点、管理连接和订阅，并核对和修改核心运行参数。
-- [智能分流 SmartClash](../SMARTCLASH.md) 支持合并多份订阅、混合地区组和按站点回退。可先离线预演，代理默认关闭。
-- [网络质量](../NETCENTER.md) 显示网卡吞吐、业务可用性、Mihomo 线路排行和 Tailscale 连接路径。外部检测与切换默认关闭。
-- [设备控制](../fleet.md) 支持局域网唤醒、定时唤醒、就绪检查、配对 Windows 主机和独立手机入口。需要可用的常在线控制端，默认不开放远程监听。
-- [自动化](../JOBS.md) 管理定时任务、配置快照、差异预览和恢复保护。定时任务与监测需要 Orbit 保持运行。
+- [插件管理](plugins.md) 里可以启用或停用工具、导入和回退带检查规则的插件、维护网页入口、查看关联实例。可导入 [Ollama 模型库清单](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/examples/ollama.json) 试用。插件开关控制 Orbit 的集成功能，程序启停单独操作。
+- [本机工具与启停](tools-runtime.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](local-bindings.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/healthchecks/README.md) 和 [Ollama](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/ollama/README.md)。
+- [工具集成与故障诊断](integrations.md) 包含工具接入说明、服务监测、依赖、自愈、处理笔记和 AI 分析。按 Ctrl+K 输入「接入 Forgejo」或「6767 打不开」，也可从服务行的「…」发起诊断。
+- [Mihomo 控制台](mihomo.md) 支持在工作台查看实时流量、选择节点、管理连接和订阅，并核对和修改核心运行参数。
+- [智能分流 SmartClash](smartclash.md) 支持合并多份订阅、混合地区组和按站点回退。可先离线预演，代理默认关闭。
+- [网络质量](netcenter.md) 显示网卡吞吐、业务可用性、Mihomo 线路排行和 Tailscale 连接路径。外部检测与切换默认关闭。
+- [设备控制](fleet.md) 支持局域网唤醒、定时唤醒、就绪检查、配对 Windows 主机和独立手机入口。需要可用的常在线控制端，默认不开放远程监听。
+- [自动化](jobs.md) 管理定时任务、配置快照、差异预览和恢复保护。定时任务与监测需要 Orbit 保持运行。
 - 「操作记录」可在解锁后按来源查看最近的服务操作及工作台事件。来源链接返回对应工作台。网络只合并状态变化及当前规则最近一次自动切换。工具操作保留最近 120 次手动提交的名称、时间和结果，省略消息正文与上游响应。
 - 顶栏调色板可预览并应用原版、云岫、海角、松林、都会、星环、风旅或深蓝。每套风格支持日景、夜景与跟随山景。外观按浏览器保存。
 

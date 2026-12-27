@@ -20,7 +20,7 @@ python -B scripts/sync_sources.py --plugins ../Orbit-Plugins --smartclash ../Sma
 python -B scripts/sync_sources.py --plugins ../Orbit-Plugins --smartclash ../SmartClash --check
 ```
 
-插件文件沿用宿主的相对路径，编译进同一个 Go 程序。SmartClash 只同步 `smartclash/`、网页脚本、样式和标记。同步时将 Go 导入前缀换为 `orbit/smartclash/`，将 `web/mark.svg` 映射为 `web/sc-mark.svg`。各仓库独立版本控制，应用的后台共享方式见[智能分流说明](../SMARTCLASH.md)。
+脚本将 [`overlay/internal/orbit/`](https://github.com/TudouXiang/Orbit-Plugins/tree/main/overlay/internal/orbit) 的插件代码同步到宿主 `internal/orbit/`，与服务后台一起编译。`overlay/` 下的网页、测试和部署脚本也沿用宿主目录结构。SmartClash 只同步 `smartclash/`、网页脚本、样式和标记。同步时将 Go 导入前缀换为 `orbit/smartclash/`，将 `web/mark.svg` 映射为 `web/sc-mark.svg`。各仓库独立版本控制，应用的后台共享方式见[智能分流说明](smartclash.md)。
 
 ## 升级依赖
 
@@ -34,7 +34,7 @@ go test -count=1 ./...
 go vet ./...
 ```
 
-在 Orbit 提交锁定文件、忽略清单与宿主变更。同步生成的文件由 `.gitignore` 排除，直接在这些文件中编辑不会出现在宿主的 `git diff` 中。`.orbit-sources.json` 记录上次安装的摘要。若文件被本地改过，或有旧文件需要移除，脚本会列出路径并停止。先把改动保存在对应的源仓库，确认后移走冲突文件再同步。不要强制把生成的副本加入 Orbit。
+在 Orbit 提交锁定文件、忽略清单与宿主变更。同步生成的文件由 `.gitignore` 排除，直接在这些文件中编辑不会出现在宿主的 `git diff` 中。`.orbit-sources.json` 记录上次安装的摘要。从旧目录结构升级时，脚本只自动迁移根目录下未被修改、在 `internal/orbit/` 有同名目标且仅包名从 `main` 变为 `orbit` 的插件 Go 文件。若本地文件存在改动或有其他旧文件需要移除，脚本会列出冲突路径并停止。先把改动保存在对应的源仓库，确认后移走冲突文件再同步。不要强制把生成的副本加入 Orbit。
 
 ## 离线构建与持续集成
 

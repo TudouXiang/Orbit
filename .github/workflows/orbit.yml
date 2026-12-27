@@ -34,13 +34,15 @@ jobs:
           go-version-file: go.mod
       - name: Assemble pinned public sources and verify their hashes
         run: python -B scripts/sync_sources.py
+      - name: Verify upgrades from older source layouts
+        run: python -B tests/test_sync_sources.py
       - run: go mod download
       - run: go mod verify
       - run: go vet ./...
       - run: go test -count=1 ./...
       - name: Test shared state under the race detector
         if: runner.os == 'Linux'
-        run: go test -race -count=1 -run '^Test(Static|ProcSocketSelection|FleetNode|StateStream)' .
+        run: go test -race -count=1 -run '^Test(Static|ProcSocketSelection|FleetNode|StateStream)' ./internal/... ./web
       - name: Test Windows native client
         if: runner.os == 'Windows'
         shell: pwsh
@@ -52,7 +54,7 @@ jobs:
           cargo build --locked --manifest-path native/Cargo.toml --release
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item native/target/release/orbit-desktop.exe native/Orbit-Desktop.exe
-          go test -tags orbit_native -run 'Desktop' .
+          go test -tags orbit_native -run 'Desktop' ./internal/orbit
       - name: Stage native client for single-file packaging
         if: runner.os == 'Windows' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

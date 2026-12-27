@@ -18,7 +18,7 @@ Magpie 的网页和 API 共用 `magpie.service`，操作其中一个会影响另
 
 可选工具包括官方 Linux ARM64 版 [File Browser 2.63.23](https://github.com/filebrowser/filebrowser/releases/tag/v2.63.23) 和 [ntfy 2.39.0](https://github.com/binwiederhier/ntfy/releases/tag/v2.39.0)，路径分别为 `/var/lib/orbit/tools/bin/filebrowser/filebrowser` 和 `/var/lib/orbit/tools/bin/ntfy/ntfy`。主程序升级包不包含这些独立工具。模板初始停用自启动。当前共享以面板的 Tailscale 列表为准。各工具有独立的账号与数据目录。
 
-在「设置 → 插件设置」搜索工具名称，进入「管理账号」。File Browser 首次运行后可修改管理员密码。ntfy 添加首位管理员将启用认证，未登录的访问权限由 everyone 规则控制。已有服务如果要收紧匿名权限，请先更新通知客户端。配置完成后按需启动。在手机上打开需先通过 Orbit 为对应 HTTP 实例开启「仅本人」共享，随后从列表打开。详情见 [原生账号与权限](../../plugin_accounts.md)。
+在「设置 → 插件设置」搜索工具名称，进入「管理账号」。File Browser 首次运行后可修改管理员密码。ntfy 添加首位管理员将启用认证，未登录的访问权限由 everyone 规则控制。已有服务如果要收紧匿名权限，请先更新通知客户端。配置完成后按需启动。在手机上打开需先通过 Orbit 为对应 HTTP 实例开启「仅本人」共享，随后从列表打开。详情见 [原生账号与权限](../../docs/plugin-accounts.md)。
 
 ## 日常核对
 

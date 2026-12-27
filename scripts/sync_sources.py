@@ -82,6 +82,21 @@ def local_match(hashes):
     return True
 
 
+def moved_plugin(path, previous_hash, files):
+    """Recognize only the root-to-internal/orbit move of generated Go files."""
+    if path.parent != ROOT or path.suffix != '.go' or not path.is_file():
+        return False
+    new = files.get('internal/orbit/' + path.name)
+    if new is None or path.stat().st_size > len(new):
+        return False
+    old = path.read_bytes()
+    if digest(old) != previous_hash:
+        return False
+    if old.startswith(b'package main\n'):
+        old = old.replace(b'package main\n', b'package orbit\n', 1)
+    return old == new
+
+
 def install(files, hashes, check=False):
     if {k: digest(v) for k, v in files.items()} != hashes:
         raise ValueError('Sources do not match scripts/sources.lock.json. Check the pinned revisions.')
@@ -89,8 +104,10 @@ def install(files, hashes, check=False):
     if len({k.lower() for k in files}) != len(files):
         raise ValueError('Overlapping output paths on case-insensitive filesystems')
     stamp = ROOT / '.orbit-sources.json'
+    if stamp.is_symlink():
+        raise ValueError('Refusing redirected source stamp')
     prior = json.loads(stamp.read_text('utf-8')) if stamp.is_file() else {}
-    writes, conflicts = [], []
+    writes, moved, conflicts = [], [], []
     for name, data in files.items():
         target = destination(name)
         if name.lower() in tracked:
@@ -102,16 +119,19 @@ def install(files, hashes, check=False):
             if current != prior.get(name):
                 conflicts.append(name)
         writes.append((target, data))
-    obsolete = sorted(set(prior) - set(hashes))
-    if obsolete:
-        conflicts.extend(k for k in obsolete if destination(k).exists())
+    for name in sorted(set(prior) - set(hashes)):
+        old = destination(name)
+        if not old.exists():
+            continue
+        if check or name.lower() in tracked or not moved_plugin(old, prior[name], files):
+            conflicts.append(name)
+        else:
+            moved.append(old)
     if conflicts:
         raise ValueError('Review local changes or obsolete outputs first: ' + ', '.join(conflicts))
     if check and writes:
         raise ValueError('Missing or stale files: ' + ', '.join(str(p.relative_to(ROOT)) for p, _ in writes))
     if not check:
-        if stamp.is_symlink():
-            raise ValueError('Refusing redirected source stamp')
         for path, data in writes:
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -121,6 +141,12 @@ def install(files, hashes, check=False):
                 temp.replace(path)
             finally:
                 temp.unlink(missing_ok=True)
+        # An editor might have saved an old file while replacements were written.
+        for old in moved:
+            if old.is_symlink() or not moved_plugin(old, prior[old.name], files):
+                raise ValueError('Source changed during migration: ' + old.name)
+        for old in moved:
+            old.unlink()
         if prior != hashes:
             stamp.write_text(json.dumps(hashes, sort_keys=True), encoding='utf-8')
     print(f'Verified {len(files)} source files, {len(writes)} updated.')

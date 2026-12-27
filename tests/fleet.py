@@ -40,10 +40,7 @@ def exercise(browser, base, auth, config, screenshots):
         portal = req.url.startswith(PHONE + "/")
         if portal:
             if path == "/":
-                # Same shell as the embedded Go response without binding 9798.
-                code = (ROOT / "fleet.go").read_text(encoding="utf-8")
-                html = code.split("const fleetMobileHTML = `")[1].split("`")[0]
-                return route.fulfill(content_type="text/html; charset=utf-8", body=html)
+                return route.fulfill(path=ROOT / "web" / "fleet-mobile.html", content_type="text/html; charset=utf-8")
             if path in ("/fleet.css", "/fleet.js", "/fleet-mobile.js", "/style.css", "/icons.js", "/orbit.svg"):
                 return route.fulfill(path=ROOT / "web" / path[1:])
             if req.headers.get("authorization") != "Bearer " + TOKEN:

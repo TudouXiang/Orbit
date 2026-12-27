@@ -58,7 +58,7 @@ HTTP 服务通过 HTTPS 反向代理。已有的 HTTPS 服务和原始 TCP 服�
 ## 日常操作
 
 - **忘了端口**　按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜服务名。回车打开网页或复制 TCP 地址，<kbd>Shift</kbd> + <kbd>Enter</kbd> 查看详情。
-- **服务只能查看**　在「编辑服务 → 更多选项」[关联系统服务](docs/guide.md#日常使用)，或配置为[托管程序](docs/guide.md#托管程序)。已有进程占用端口时，Orbit 不会直接接管。[Windows 程序绑定](LOCAL_BINDINGS.md)
+- **服务只能查看**　在「编辑服务 → 更多选项」[关联系统服务](docs/guide.md#日常使用)，或配置为[托管程序](docs/guide.md#托管程序)。已有进程占用端口时，Orbit 不会直接接管。[Windows 程序绑定](docs/local-bindings.md)
 - **一起启动开发环境**　在「工作场景」里依次加入数据库、后端和前端。已就绪的端口会被复用，其他服务按顺序启动。
 - **查看哪些服务已共享**　点搜索框旁的行星图标进入服务星图。绿点表示服务运行中，网络标记表示已共享。点节点可打开详情，手机上从「…」进入启停操作。
 
@@ -71,14 +71,14 @@ HTTP 服务通过 HTTPS 反向代理。已有的 HTTPS 服务和原始 TCP 服�
 
 | 想完成的事 | 从这里开始 |
 | --- | --- |
-| 接入现有工具，让 Gatus 监测服务、ntfy 推送故障 | [插件目录与示例](https://github.com/TudouXiang/Orbit-Plugins) · [托管与启停](TOOLS_RUNTIME.md) · [账号权限](plugin_accounts.md) |
-| 查找服务中断前后的变化，记录修复办法 | [故障诊断](INTEGRATIONS.md) · [本机知识库](HEALTH.md) |
-| 看网络质量，管理 Mihomo，按站点选择备用线路 | [网络质量](NETCENTER.md) · [Mihomo 控制台](MIHOMO.md) · [SmartClash](SMARTCLASH.md) |
-| 从常在线设备唤醒电脑，检查开发环境是否就绪 | [多设备管理与远程唤醒](fleet.md) |
-| 定时执行任务，比较并恢复配置 | [自动化和快照](JOBS.md) |
+| 接入现有工具，让 Gatus 监测服务、ntfy 推送故障 | [插件目录与示例](https://github.com/TudouXiang/Orbit-Plugins) · [托管与启停](docs/tools-runtime.md) · [账号权限](docs/plugin-accounts.md) |
+| 查找服务中断前后的变化，记录修复办法 | [故障诊断](docs/integrations.md) · [本机知识库](docs/health.md) |
+| 看网络质量，管理 Mihomo，按站点选择备用线路 | [网络质量](docs/netcenter.md) · [Mihomo 控制台](docs/mihomo.md) · [SmartClash](docs/smartclash.md) |
+| 从常在线设备唤醒电脑，检查开发环境是否就绪 | [多设备管理与远程唤醒](docs/fleet.md) |
+| 定时执行任务，比较并恢复配置 | [自动化和快照](docs/jobs.md) |
 
 内置插件随 Orbit 编译。第三方程序、服务账号和节点订阅需自行准备。要单独运行智能分流，可以直接使用 [SmartClash 的 Web 或桌面版](https://github.com/TudouXiang/SmartClash)。
 
 ## 开发与维护
 
-[源码同步](docs/sources.md) · [插件开发](PLUGINS.md) · [测试与性能对比](CONTRIBUTING.md) · [构建与发布](docs/release.md) · [升级与回退](deploy/update/README.md)
+[源码同步](docs/sources.md) · [插件开发](docs/plugins.md) · [测试与性能对比](CONTRIBUTING.md) · [构建与发布](docs/release.md) · [升级与回退](deploy/update/README.md)

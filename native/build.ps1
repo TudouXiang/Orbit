@@ -26,7 +26,7 @@ try {
     if ($LASTEXITCODE) { throw 'Native build failed' }
     $client = Join-Path $PSScriptRoot 'Orbit-Desktop.exe'
     Copy-Item -LiteralPath (Join-Path $target 'release\orbit-desktop.exe') -Destination $client -Force
-    go test -tags orbit_native -run Desktop .
+    go test -tags orbit_native -run Desktop ./internal/orbit
     if ($LASTEXITCODE) { throw 'Desktop integration tests failed' }
     New-Item -ItemType Directory -Force -Path $out | Out-Null
     $binary = Join-Path $out 'Orbit.exe'

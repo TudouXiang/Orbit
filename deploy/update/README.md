@@ -24,4 +24,4 @@
 
 ## 隔离回归
 
-运行 `go test -run '^TestUpdate' .`。Windows 在有 pywin32 与 Playwright Chrome 时还可在临时目录分别构建两版，再用 `python -B tests/updates_windows.py <版本A.exe> <版本B.exe>` 执行真实切换。两版需通过 `-ldflags "-X main.buildVersion=fixture-a"` 和 `-ldflags "-X main.buildVersion=fixture-b"` 设置不同版本号。测试仅使用临时副本、随机回环端口、独立配置和专用 Windows 作业对象，不操作现有服务。
+运行 `go test -run '^TestUpdate' ./internal/orbit`。Windows 在有 pywin32 与 Playwright Chrome 时还可在临时目录分别构建两版，再用 `python -B tests/updates_windows.py <版本A.exe> <版本B.exe>` 执行真实切换。两版需通过 `-ldflags "-X main.buildVersion=fixture-a"` 和 `-ldflags "-X main.buildVersion=fixture-b"` 设置不同版本号。测试仅使用临时副本、随机回环端口、独立配置和专用 Windows 作业对象，不操作现有服务。
