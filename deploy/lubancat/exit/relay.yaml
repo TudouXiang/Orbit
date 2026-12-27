@@ -34,11 +34,15 @@ listeners:
     port: 17933
     udp: true
 proxies:
-  - name: SmartClash
+  - &smartclash
+    name: SmartClash
     type: socks5
-    server: 127.0.0.1
+    server: 127.0.0.2
     port: __SMART_PORT__
+    username: "__UNKNOWN_ID__"
+    password: "__SHARED_SECRET__"
     udp: true
+  # __PEER_PROXIES__
 rules:
   - DOMAIN,localhost,REJECT
   - IP-CIDR,127.0.0.0/8,REJECT,no-resolve
@@ -50,4 +54,5 @@ rules:
   - IP-CIDR6,::1/128,REJECT,no-resolve
   - IP-CIDR6,fc00::/7,REJECT,no-resolve
   - IP-CIDR6,fe80::/10,REJECT,no-resolve
+  # __PEER_RULES__
   - MATCH,SmartClash

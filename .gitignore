@@ -103,6 +103,10 @@ test-results/
 /smartclash/feed/uri.go
 /smartclash/gateway/gateway_test.go
 /smartclash/gateway/handle.go
+/smartclash/gateway/identity_linux.go
+/smartclash/gateway/identity_linux_test.go
+/smartclash/gateway/identity_other.go
+/smartclash/gateway/origin_test.go
 /smartclash/gateway/route.go
 /smartclash/gateway/route_test.go
 /smartclash/gateway/server.go

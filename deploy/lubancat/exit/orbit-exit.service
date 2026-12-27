@@ -6,7 +6,9 @@ ConditionFileIsExecutable=/usr/local/bin/mihomo
 
 [Service]
 Type=simple
+Group=orbit
 RuntimeDirectory=orbit-exit
+RuntimeDirectoryMode=0750
 RuntimeDirectoryPreserve=restart
 WorkingDirectory=/usr/local/lib/orbit-exit
 Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
