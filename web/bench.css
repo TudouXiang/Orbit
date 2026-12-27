@@ -24,7 +24,7 @@ nav a {
 #desk-bar {
   display: flex;
   align-items: center;
-  gap: clamp(15px, 3.5vw, 46px);
+  gap: clamp(15px, 2.5vw, 34px);
   border-bottom: 1px solid var(--line);
   margin-bottom: 20px;
   overflow: auto;

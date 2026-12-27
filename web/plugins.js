@@ -167,7 +167,7 @@ const pluginDesk = (() => {
                     ? '自定义'
                     : '未连接'
         const next = t.native
-          ? button('network', '打开控制台', t.id === 'smartclash' ? 'bolt' : 'clashCore')
+          ? button('network', '打开控制台', bench.marks[t.id] || t.mark)
           : local && ports.length === 1
             ? power(local, t.enabled)
             : ports.length

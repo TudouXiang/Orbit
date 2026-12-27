@@ -97,6 +97,8 @@ func (s *Server) handler() http.Handler {
 			s.pluginsAPI(w, r)
 		case r.URL.Path == "/api/apps" || strings.HasPrefix(r.URL.Path, "/api/apps/"):
 			s.appsAPI(w, r)
+		case r.URL.Path == "/api/tailscale":
+			s.tailscaleAPI(w, r)
 		case r.URL.Path == "/api/smartclash":
 			s.smartClashAPI(w, r)
 		case r.URL.Path == "/api/mihomo" || strings.HasPrefix(r.URL.Path, "/api/mihomo/"):

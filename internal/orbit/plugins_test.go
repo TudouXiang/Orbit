@@ -62,12 +62,12 @@ func TestPluginRegistration(t *testing.T) {
 		pluginCall(t, s, path, "{}", false, 403)
 	}
 	v := pluginCall(t, s, "", "", true, 200)
-	if v.ReadOnly || len(v.Plugins) != len(catalog)+2 {
+	if v.ReadOnly || len(v.Plugins) != len(builtinPlugins) {
 		t.Fatal("registry not loaded")
 	}
-	for _, id := range []string{"ntfy", "gatus", "olivetin", "syncthing", "beszel", "healthchecks", "filebrowser", "backrest", "ai", "mihomo", "smartclash"} {
+	for _, id := range []string{"ntfy", "gatus", "olivetin", "syncthing", "beszel", "healthchecks", "filebrowser", "backrest", "ai", "mihomo", "smartclash", "tailnet"} {
 		p := requirePlugin(t, v, id)
-		if p.Native != (id == "mihomo" || id == "smartclash") || !p.Enabled || !p.Recommended || p.Custom || p.Connections != 0 {
+		if p.Native != (id == "mihomo" || id == "smartclash" || id == "tailnet") || !p.Enabled || !p.Recommended || p.Custom || p.Connections != 0 {
 			t.Fatal("wrong default", p)
 		}
 	}

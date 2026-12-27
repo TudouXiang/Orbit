@@ -85,6 +85,8 @@ test-results/
 /internal/orbit/plugin_smartclash.go
 /internal/orbit/plugin_smartclash_test.go
 /internal/orbit/plugin_syncthing.go
+/internal/orbit/plugin_tailscale.go
+/internal/orbit/plugin_tailscale_test.go
 /internal/orbit/tools_runtime.go
 /internal/orbit/tools_runtime_data.go
 /internal/orbit/tools_runtime_test.go
@@ -127,11 +129,14 @@ test-results/
 /tests/plugins.py
 /tests/smartclash.py
 /tests/smartclash_shared.py
+/tests/tailnet.py
 /web/mihomo.css
 /web/mihomo.js
 /web/sc-mark.svg
 /web/smartclash.css
 /web/smartclash.js
+/web/tailnet.css
+/web/tailnet.js
 /web/tool-skin.css
 /web/tool-skin.js
 # End pinned build inputs

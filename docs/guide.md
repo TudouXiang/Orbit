@@ -65,6 +65,8 @@ Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保
 
 ## Tailscale 共享
 
+在 Web 版的「Tailscale → 端口共享」（`#tailscale`）管理 Serve 规则。要查看同网设备、切换出口或调整 DNS 和子网路由，点[「管理网络」](tailscale.md)（`#tailnet`）。这些操作作用于运行 Orbit 的主机。
+
 - 需要本机已安装并登录支持 Serve 的 Tailscale CLI。HTTP 后端用 HTTPS 反向代理，需在 Tailnet 启用 HTTPS。TCP 和本机 HTTPS 使用原始 TCP 转发，保留应用原协议和证书。远程端口默认与本机一致，可在「编辑服务 → 更多选项」里修改。
 - **点击服务所在行的 Tailscale 开关会立即发布或撤销共享。** 发布前确认目标端口、应用身份验证和 Tailnet 访问策略，尤其是数据库、代理和管理 API。Orbit 只使用 Serve，未启用 Funnel。关闭面板、停止应用或重启机器不会自动清理持久共享。端口改作他用前务必先关闭共享。
 - 开启共享后，点击开关旁的图标可打开远程网页或复制 TCP 地址。也可在「Tailscale」查看所有规则。只有 Orbit 记录且与当前节点、端口、协议、目标完全匹配的规则可以关闭。外部规则只读，隐藏本机代理路径。
@@ -89,6 +91,7 @@ Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保
 - [插件管理](plugins.md) 里可以启用或停用工具、导入和回退带检查规则的插件、维护网页入口、查看关联实例。可导入 [Ollama 模型库清单](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/examples/ollama.json) 试用。插件开关控制 Orbit 的集成功能，程序启停单独操作。
 - [本机工具与启停](tools-runtime.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](local-bindings.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/healthchecks/README.md) 和 [Ollama](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/ollama/README.md)。
 - [工具集成与故障诊断](integrations.md) 包含工具接入说明、服务监测、依赖、自愈、处理笔记和 AI 分析。按 Ctrl+K 输入「接入 Forgejo」或「6767 打不开」，也可从服务行的「…」发起诊断。
+- [Tailscale](tailscale.md) 可连接或断开本机、复制设备地址和设置出口。通过 Tailscale 管理入口访问时，禁止断开本机连接和开启入站屏蔽。
 - [Mihomo 控制台](mihomo.md) 支持在工作台查看实时流量、选择节点、管理连接和订阅，并核对和修改核心运行参数。
 - [智能分流 SmartClash](smartclash.md) 支持合并多份订阅、混合地区组和按站点回退。可先离线预演，代理默认关闭。
 - [网络质量](netcenter.md) 显示网卡吞吐、业务可用性、Mihomo 线路排行和 Tailscale 连接路径。外部检测与切换默认关闭。

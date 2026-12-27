@@ -22,6 +22,7 @@ var buildVersion = "dev"
 var desktopSHA256 string
 
 type Server struct {
+	tailControl   tailControlModule
 	smart         smartModule
 	updateStop    context.CancelFunc
 	updatePending atomic.Bool

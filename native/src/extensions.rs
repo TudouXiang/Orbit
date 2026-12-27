@@ -478,6 +478,8 @@ fn plugin_row(ui: &mut Ui, plugin: &V, instances: &[(&V, &V)], locked: bool) -> 
     if enabled {
         let (caption, next) = if id == "smartclash" {
             ("打开", Intent::Page(4))
+        } else if id == "tailnet" {
+            ("管理网络", Intent::Web("#tailnet"))
         } else if id == "mihomo" {
             ("控制台", Intent::Web("#mihomo"))
         } else if let Some((service, process)) = local {

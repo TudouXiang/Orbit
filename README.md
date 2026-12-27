@@ -73,6 +73,7 @@ HTTP 服务通过 HTTPS 反向代理。已有的 HTTPS 服务和原始 TCP 服�
 | --- | --- |
 | 接入现有工具，让 Gatus 监测服务、ntfy 推送故障 | [插件目录与示例](https://github.com/TudouXiang/Orbit-Plugins) · [托管与启停](docs/tools-runtime.md) · [账号权限](docs/plugin-accounts.md) |
 | 查找服务中断前后的变化，记录修复办法 | [故障诊断](docs/integrations.md) · [本机知识库](docs/health.md) |
+| 查看同网设备、切换出口或让 LubanCat 提供出口 | [Tailscale → 管理网络](docs/tailscale.md) |
 | 看网络质量，管理 Mihomo，按站点选择备用线路 | [网络质量](docs/netcenter.md) · [Mihomo 控制台](docs/mihomo.md) · [SmartClash](docs/smartclash.md) |
 | 从常在线设备唤醒电脑，检查开发环境是否就绪 | [多设备管理与远程唤醒](docs/fleet.md) |
 | 定时执行任务，比较并恢复配置 | [自动化和快照](docs/jobs.md) |

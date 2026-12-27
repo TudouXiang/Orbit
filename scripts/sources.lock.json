@@ -1,5 +1,5 @@
 {
-  "plugins": "37592105b7ae2b5927850130879a0e7955600bef",
+  "plugins": "ccc42c5991178a2b3f60cbb343344d8a0f38095a",
   "smartclash": "6c2b5913bcede28ced0fd7ccb1267252a2a4aa17",
   "files": {
     "deploy/healthchecks/.gitignore": "1105ba4a6e0635db4e5c739459ccb75cd73d586d2ce8c8257602329c6a76a7a8",
@@ -44,6 +44,8 @@
     "internal/orbit/plugin_smartclash.go": "a0828bcfd722b9eb7216fabf8a8eaf7fa3e8330816bac871c6743ca550c1870f",
     "internal/orbit/plugin_smartclash_test.go": "5902f1ecfa837ed1ba0a9465bf5943a95dd03f5fe782e618d2839d15c8239c78",
     "internal/orbit/plugin_syncthing.go": "d67c7268be25449f1ccc46f9c4b12e1eaba2ddc95fb98e5f6ce1b11c75963f00",
+    "internal/orbit/plugin_tailscale.go": "9924184c78d946119d5d500b0a4eb7223fe132fdce38234a29ea3dd6e0eef1d8",
+    "internal/orbit/plugin_tailscale_test.go": "189c6ff0e3c4d063b0ceb7a084e383e1fb2e4e952ff0e290d3093374af8f4f21",
     "internal/orbit/tools_runtime.go": "fee797a04444eb65edef97ba48deeec468ffecd48b0b53b2dd0164b00f1dee22",
     "internal/orbit/tools_runtime_data.go": "9669b06133b12a73091369129e53242c2d5a20a86ef0f5fa3d31756f5cc3d5d2",
     "internal/orbit/tools_runtime_test.go": "1f91d50df28059f37aa2627123e56976a69480ffd759bb2a4fb6279ea81f0151",
@@ -83,14 +85,17 @@
     "tests/mihomo.py": "3dd6f99ce915cd33a058b0fa039e65eb73da1afbb9f9fb6333664e6397831606",
     "tests/mihomo_fixture.py": "d2dadc9f76dda1788272f841613aa9db8d0019dfe8d7d48fb0fa5946dacb3136",
     "tests/plugin_views.py": "b58e2495048315d725c1e5fecc156feb92782f230829b59c36a663bef4d8d410",
-    "tests/plugins.py": "648d7c9571a4ee2f4c53768f99a20db1643a7aee45950171debb4bf02be96078",
+    "tests/plugins.py": "771bd108ff2b457721cbfc5bbbb5d4651e6bdcb2aad300f38646ca8282b9266b",
     "tests/smartclash.py": "ae3294b1a43915e91e86ff42e553e1582c048812a01881d6947d4b1057e3e8ed",
     "tests/smartclash_shared.py": "e9948350522d4de9dce9fe5d0b38c5676e09dd8d5fb3f013cc371a751fd12b50",
+    "tests/tailnet.py": "4ef1fcaabe5ab8dbf831018d835f7bffa374015fbbaf9ea09990d7f0694a739d",
     "web/mihomo.css": "0bc5e5368ce3f9c01a41935950eccf9e55d47ed3b9404d6a8a53615ad058f4da",
     "web/mihomo.js": "32a4ac487ea0f8c1a7c70a1375084fd00dfc1a8a6c084b4951f22a615364aa82",
     "web/sc-mark.svg": "dbf7d2a10807cfa675fd3aab21cbb3438c1cd062a4139067eb2dea0c62f1587e",
     "web/smartclash.css": "6288bc8a2cc3cf3fcb548a17db88a8422ac9cd9612d83d76ba642a8db2f9431c",
     "web/smartclash.js": "2e039cae55dbb93594e5d58889451c4ea015b553f6432a29c5b5ff2a03393a04",
+    "web/tailnet.css": "da624e2b349c8b7beaef7c53dfc087c904798f35b31162b4db2532959f23284c",
+    "web/tailnet.js": "893dfff031fa31cebc5cab39e07cdfff7f30c090fef8534fa5f7c33fbb65246f",
     "web/tool-skin.css": "06944c5a0f661c6b80f947182491d264eb301917514e725c2874081ce961de65",
     "web/tool-skin.js": "90fdbeca84a15da278f23b27a474acd2d79233128b620cd961385958d05c80a4"
   }

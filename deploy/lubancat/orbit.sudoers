@@ -1,4 +1,4 @@
-# Root-owned helper validates and executes only local Serve operations.
+# Root-owned helper validates the Serve and Tailscale control allowlist.
 orbit ALL=(root) NOPASSWD: /opt/orbit/serve-control
 orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password start -- magpie.service
 orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password stop -- magpie.service

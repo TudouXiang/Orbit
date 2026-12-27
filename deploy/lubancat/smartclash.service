@@ -1,0 +1,28 @@
+[Unit]
+Description=SmartClash Web and local proxy
+Wants=network-online.target
+After=network-online.target
+Before=orbit.service
+ConditionPathIsExecutable=/usr/local/bin/mihomo
+
+[Service]
+Type=simple
+User=orbit
+Group=orbit
+WorkingDirectory=/var/lib/orbit
+Environment=HOME=/var/lib/orbit
+Environment=SMARTCLASH_HOME=/var/lib/orbit/services.json.smartclash
+Environment=SMARTCLASH_MIHOMO=/usr/local/bin/mihomo
+ExecStart=/opt/orbit/smartclash-web -port 17930
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=25
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/orbit/services.json.smartclash
+
+[Install]
+WantedBy=multi-user.target

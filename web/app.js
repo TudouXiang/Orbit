@@ -713,6 +713,9 @@ function render() {
   } else if (page === 'tailscale') {
     rows = routes()
     fn = routeRow
+    if (!state.preview)
+      tabs = '<div class="unitsNav"><a class="chosen" aria-current="page" href="#tailscale">' +
+        icon('link', 16) + '端口共享</a><a href="#tailnet">' + icon('tailscale', 16) + '管理网络</a></div>'
     notice = t.error || t.dns + ' · 检查由本机发起，其他设备的访问权限请在对应设备验证。'
   } else {
     rows = journal.get()

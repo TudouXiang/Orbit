@@ -1,8 +1,36 @@
 #!/usr/bin/python3 -IS
-"""Allow only the loopback targets and exact Serve verbs used by Orbit."""
+"""Allow only Orbit's loopback Serve rules and local Tailscale controls."""
+import ipaddress
 import os
 import re
 import sys
+
+
+TAILNET_RANGES = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
+SWITCHES = {
+    f"--{name}={value}"
+    for name in ("exit-node-allow-lan-access", "accept-dns", "accept-routes", "shields-up", "advertise-exit-node")
+    for value in ("true", "false")
+}
+
+
+def allowed_set(flags):
+    if flags == ["--exit-node=", "--exit-node-allow-lan-access=false"]:
+        return True
+    if len(flags) != 1:
+        return False
+    flag = flags[0]
+    if flag in SWITCHES:
+        return True
+    name, _, value = flag.partition("=")
+    if name != "--exit-node" or "%" in value:
+        return False
+    try:
+        addr = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    # Orbit sends the peer's canonical IP, never a name, scope or CIDR.
+    return str(addr) == value and any(addr in block for block in TAILNET_RANGES)
 
 
 def port(text):
@@ -10,6 +38,10 @@ def port(text):
 
 
 def validate(args):
+    if args == ["up"] or args == ["down"]:
+        return True
+    if args[:1] == ["set"]:
+        return allowed_set(args[1:])
     if len(args) not in (4, 5) or args[:2] != ["serve", "--bg"]:
         return False
     prefix, _, remote = args[2].partition("=")
@@ -31,6 +63,6 @@ def validate(args):
 if __name__ == "__main__":
     args = sys.argv[1:]
     if not validate(args):
-        sys.exit("Orbit: rejected Serve operation")
+        sys.exit("Orbit: rejected Tailscale operation")
     executable = "/usr/bin/tailscale"
     os.execve(executable, [executable, *args], {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root"})

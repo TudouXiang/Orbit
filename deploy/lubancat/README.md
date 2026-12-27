@@ -20,6 +20,36 @@ Magpie 的网页和 API 共用 `magpie.service`，操作其中一个会影响另
 
 在「设置 → 插件设置」搜索工具名称，进入「管理账号」。File Browser 首次运行后可修改管理员密码。ntfy 添加首位管理员将启用认证，未登录的访问权限由 everyone 规则控制。已有服务如果要收紧匿名权限，请先更新通知客户端。配置完成后按需启动。在手机上打开需先通过 Orbit 为对应 HTTP 实例开启「仅本人」共享，随后从列表打开。详情见 [原生账号与权限](../../docs/plugin-accounts.md)。
 
+## Tailscale 控制与 SmartClash
+
+打开「Tailscale → 管理网络」检查板子的网络状态和出口节点。详见[权限与操作影响](../../docs/tailscale.md)。原有「端口共享」仍可单独使用。板上由 `orbit` 用户读取设备和偏好。只有受限助手可以修改连接、出口节点与指定网络开关，管理面板的 9780 映射仍需管理员单独维护。
+
+升级旧安装时，从已校验的包中一并替换以下两个文件。先确认 `/etc/sudoers.d/orbit` 已包含本仓库 `orbit.sudoers` 中对 `/opt/orbit/serve-control` 的授权。不要将整个 `tailscale` 命令交给免密 sudo。
+
+```sh
+install -o root -g root -m 0755 serve-control /opt/orbit/serve-control
+install -o root -g root -m 0755 tailscale /opt/orbit/commands/tailscale
+runuser -u orbit -- /opt/orbit/commands/tailscale status --json >/dev/null
+runuser -u orbit -- /opt/orbit/commands/tailscale debug prefs >/dev/null
+```
+
+### 独立运行 SmartClash
+
+只使用 Orbit 插件时无需额外安装 Web 后台。若希望 Orbit 升级期间仍可独立运行代理，可使用 [smartclash.service](smartclash.service)。从 [SmartClash](https://github.com/TudouXiang/SmartClash) 仓库用与 [Orbit 锁定版本](../../scripts/sources.lock.json) 一致的源码构建 `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o smartclash-web .`，另行将程序和服务文件传到板子并校验。需要可执行的 `/usr/local/bin/mihomo`。以下命令用于已装好 Orbit 的板子，由 root 执行。
+
+```sh
+install -d -o orbit -g orbit -m 0700 /var/lib/orbit/services.json.smartclash
+install -o root -g root -m 0755 smartclash-web /opt/orbit/smartclash-web
+install -o root -g root -m 0644 smartclash.service /etc/systemd/system/smartclash.service
+systemctl daemon-reload
+systemctl enable --now smartclash.service
+curl --noproxy '*' -fsS http://127.0.0.1:17930/desktop-status
+```
+
+两个入口以同一系统账号打开同一数据目录，只有一个进程持有代理。先在「工作台 → 智能分流」导入订阅并开启代理。Web 控制台在 `127.0.0.1:17930`，HTTP 和 SOCKS5 共用的端口以面板或 `desktop-status` 返回值为准。独立版新配置默认 17890，既有插件配置可能为 17891。原有 Mihomo 服务和系统路由保持独立，应用要使用智能分流时需指定这个代理端口。远程管理走 Orbit 已绑定的 HTTPS 入口，避免把独立控制台和代理端口直接开放到网络。
+
+订阅与节点凭据保存在板子本地。跨设备复制配置时，只在目标目录没有现有配置且两个后台都已停止时，通过加密通道传输 `smart.json`，设为 `orbit:orbit` 和 `0600`。不要复制运行锁、会话文件或将配置放进发布包。两个设备之后各自维护订阅和选线。
+
 ## 日常核对
 
 在使用同一 Tailscale 账号的 Windows 电脑上，进入 Orbit 项目目录运行 `python deploy/lubancat/check.py`。脚本通过本机 Tailscale 客户端查找同一账号下唯一一台主机名为 `lubancat` 的设备，再通过 HTTPS 检查首页能否免登录打开，并核对本人管理权限、共享入口和三个初始端口的就绪状态。连接失败时会额外运行 Tailscale 连通性检查。整个过程不会启停服务或调整共享。

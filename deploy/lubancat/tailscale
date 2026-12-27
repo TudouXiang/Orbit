@@ -1,6 +1,9 @@
 #!/bin/sh
-# Keep inventory and connectivity checks unprivileged.
-if [ "$1" = serve ] && [ "$2" = --bg ]; then
-    exec /usr/bin/sudo -n -- /opt/orbit/serve-control "$@"
-fi
-exec /usr/bin/tailscale "$@"
+# Keep status, preferences and connectivity checks unprivileged. The
+# root-owned helper independently validates every argument before exec.
+case "$1" in
+    up|down|set) ;;
+    serve) [ "$2" = --bg ] || exec /usr/bin/tailscale "$@" ;;
+    *) exec /usr/bin/tailscale "$@" ;;
+esac
+exec /usr/bin/sudo -n -- /opt/orbit/serve-control "$@"
