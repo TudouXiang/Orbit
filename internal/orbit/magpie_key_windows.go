@@ -2,6 +2,7 @@ package orbit
 
 import (
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,15 @@ import (
 	"syscall"
 	"unsafe"
 )
+
+func magpieGatewayKey(_ Mount, _ *http.Transport) func() (string, error) {
+	return func() (string, error) {
+		if !magpieWebTargetReady() {
+			return "", errors.New("Magpie 未运行")
+		}
+		return magpieWebKey()
+	}
+}
 
 const (
 	magpieShortcutPath = bindingRoot + "\\Magpie.url"

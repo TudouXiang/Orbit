@@ -40,6 +40,10 @@ class TailscaleControlTests(unittest.TestCase):
     def test_preserve_serve_boundary(self):
         https = ["serve", "--bg", "--https=443", "--set-path=/"]
         tcp = ["serve", "--bg", "--tcp=5432"]
+        magpie = ["serve", "--bg", "--https=3430", "--set-path=/"]
+        self.assertTrue(validate(magpie + ["http://127.0.0.1:9780"]))
+        self.assertFalse(validate(magpie + ["http://127.0.0.1:9780/extra"]))
+        self.assertFalse(validate(magpie + ["http://localhost:9780"]))
         for args in (https + ["http://127.0.0.1:8080"], tcp + ["tcp://127.0.0.1:5432"],
                      https + ["off"], tcp + ["off"]):
             self.assertTrue(validate(args), args)

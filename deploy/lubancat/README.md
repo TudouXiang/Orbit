@@ -29,7 +29,22 @@ tailscale serve status
 
 ## Magpie WebKey
 
-「设置 → 插件设置 → Magpie」使用专用助手 `/usr/local/sbin/orbit-magpie-key`。它只接受标准输入，不提供读取原值的接口。助手使用 root 所有、权限为 0700 的 /etc/magpie 目录和权限为 0600 的 web.env，配置中仅含一行 MAGPIE_WEB_KEY。密钥更新失败时会尝试恢复原文件和服务。旧版手动升级时需要同时安装助手、更新 sudoers 与 systemd 单元，再运行 daemon-reload 并重启 Orbit。不要将环境文件上传到项目中。
+「设置 → 插件设置 → Magpie」使用专用助手 `/usr/local/sbin/orbit-magpie-key`。设置 API 只用于状态检查和更新，不回显原值。受限的 `--gateway` 子命令只为本机 Orbit 代理读取当前 WebKey。助手使用 root 所有、权限为 0700 的 /etc/magpie 目录和权限为 0600 的 web.env，配置中仅含一行 MAGPIE_WEB_KEY。密钥更新失败时会尝试恢复原文件和服务。旧版手动升级时需要同时安装助手、更新 sudoers 与 systemd 单元，再运行 daemon-reload 并重启 Orbit。不要将环境文件上传到项目中。
+
+### 通过 Tailscale 自动登录 Magpie Web
+
+仅在单用户设备上启用。先升级 Orbit，安装同版本的 `orbit-magpie-key`、`serve-control` 和 `orbit.sudoers`，使用 `visudo -cf` 核对授权。保留本机已有的 sudoers 条目。安装后本机 `orbit` 用户可读取当前 WebKey，请只运行信任的插件和托管程序。
+
+1. 备份配置、账号绑定和 Serve 状态。确认 3430 空闲或只用于 Magpie Web。若已在普通服务列表中直接分享 3430，先从原位置关闭该共享。勿覆盖其他路径、Funnel 或 TCP 规则。
+2. 在原 `services.json.owner` 文件中增加 `"magpieWeb": true`，保留带端口 9780 的 `host`、账号及 `defaultHTTPS`，重启 Orbit。无需启用旧 Harbor 网关。
+3. 在「设置 → 插件设置 → Magpie 入口」启用共享。也可以在核对端口后用 `tailscale serve --bg --https=3430 --set-path=/ http://127.0.0.1:9780`。已启用默认首页时，设备域名下的 `/magpie` 会跳转到这个入口。
+4. 在同一账号的其他设备上用新的浏览器会话打开 Magpie。Orbit 在本机验证连接的目标用户，代为设置上游的认证 Cookie。更换 WebKey 后新连接使用新值。在设置里关闭共享后，可移除绑定中的 `magpieWeb` 并重启 Orbit。
+
+该入口只用于 Web 控制台。3425 模型 API 继续使用 Magpie 自己的网关密钥和网络共享设置。
+
+## Tailscale 出口与 SmartClash
+
+已安装 SmartClash 的板子可使用[透明转发组件](exit/README.md)接入现有节点组。组件独立运行，安装和停用均不修改出口发布、客户端选择或其他 Serve 规则。
 
 ## 板上的插件
 

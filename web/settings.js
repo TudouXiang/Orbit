@@ -266,10 +266,10 @@ const preferences = (() => {
           path: 'settings/magpie',
           show: magpieSettings,
         })
-      if (state.config?.gateway)
+      if (state.config?.gateway || state.magpieWeb)
         rows.push({
           id: 'orbit-gateway',
-          name: '原 Harbor 入口',
+          name: state.magpieWeb ? 'Magpie 入口' : '原 Harbor 入口',
           mark: 'link',
           note: 'Tailscale 共享',
           path: 'settings/gateway',
@@ -278,6 +278,8 @@ const preferences = (() => {
       return rows
     }
     function magpieSettings({ configured, running }) {
+      const route = state.magpieWeb && mappedRoute(3430)
+      const entrance = route?.gateway && route.url?.startsWith('https://') ? route.url : ''
       const field = (name, title) =>
         `<label>${title}<input type="password" name="${name}" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="16" maxlength="4096"></label>`
       put(
@@ -291,6 +293,9 @@ const preferences = (() => {
             running ? 'Magpie 正在运行' : 'Magpie 已停止',
             button('retry', icon('refresh', 15) + ' 刷新'),
           ) +
+          (entrance && configured && running
+            ? line('自动登录', 'Orbit 会为本人入口自动填写 WebKey，下面的输入框仅用于更换密钥。', link(entrance, '打开 Magpie', '打开', 'soft'))
+            : '') +
           '<p class="pf-note">请输入 16–4096 个字符，可用英文字母、数字和 - . _ ~ 四种符号。</p>' +
           field('webKey', '新 WebKey') +
           field('confirmWebKey', '再次输入 WebKey') +
@@ -329,8 +334,10 @@ const preferences = (() => {
       put(
         back('host-settings', '全部插件') +
           intro(
-            '原 Harbor 入口',
-            'Orbit 沿用原来的 Tailscale 地址，仅限与本机使用同一账号的设备访问。关闭入口不会停止本机服务。',
+            state.magpieWeb ? 'Magpie 入口' : '原 Harbor 入口',
+            state.magpieWeb
+              ? '仅限同一 Tailscale 账号访问。Orbit 会自动填写 WebKey，关闭入口不会停止 Magpie。'
+              : 'Orbit 沿用原来的 Tailscale 地址，仅限与本机使用同一账号的设备访问。关闭入口不会停止本机服务。',
           ) +
           line(
             data.dns || '未连接到 Tailscale',

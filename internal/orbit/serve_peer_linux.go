@@ -31,6 +31,10 @@ func trustedServePeer(c net.Conn) bool {
 }
 
 func rootLoopbackClient(table io.Reader, source, target int) bool {
+	return loopbackPeerUID(table, source, target, "0")
+}
+
+func loopbackPeerUID(table io.Reader, source, target int, uid string) bool {
 	// procfs prints the IPv4 address in native byte order and the port in hex.
 	addr := binary.NativeEndian.Uint32([]byte{127, 0, 0, 1})
 	local := fmt.Sprintf("%08X:%04X", addr, source)
@@ -39,7 +43,7 @@ func rootLoopbackClient(table io.Reader, source, target int) bool {
 	for scan.Scan() {
 		row := strings.Fields(scan.Text())
 		if len(row) >= 10 && row[1] == local && row[2] == remote && row[3] == "01" {
-			return row[7] == "0" && row[9] != "0"
+			return row[7] == uid && row[9] != "0"
 		}
 	}
 	return false

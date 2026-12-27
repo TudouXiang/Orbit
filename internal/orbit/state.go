@@ -83,12 +83,15 @@ func (s *Server) stateJSON() ([]byte, error) {
 			}
 		}
 	}
-	if cfg.Gateway {
-		s.markGateways(&tail, loadTailAccess(s.file))
+	access := loadTailAccess(s.file)
+	magpieWeb := !cfg.Gateway && access.MagpieWeb && s.ownerDNS(access) != ""
+	if cfg.Gateway || magpieWeb {
+		s.markGateways(&tail, access)
 	}
 	return json.Marshal(map[string]any{
-		"magpie":  magpieAvailable(),
-		"desktop": s.desktopInfo(), "processes": programs, "pairedByLogin": s.loginEnabled(),
+		"magpie":    magpieAvailable(),
+		"magpieWeb": magpieWeb,
+		"desktop":   s.desktopInfo(), "processes": programs, "pairedByLogin": s.loginEnabled(),
 		"collectedAt": time.Now(),
 		"config":      cfg, "host": host, "platform": runtime.GOOS, "metrics": stats,
 		"canPrompt": canPrompt, "unitLocks": unitLocks, "ports": listeners, "warning": warning, "states": states, "tail": tail,

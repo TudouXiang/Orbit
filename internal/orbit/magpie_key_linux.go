@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
+	"os/user"
 	"sync"
 	"time"
 )
@@ -83,15 +86,100 @@ func magpieConfigured() bool { configured, _ := magpieLinuxState(); return confi
 
 func magpieWebTargetReady() bool { _, ready := magpieLinuxState(); return ready }
 
-// The Linux bridge must never receive the contents of the root-owned file.
-func magpieWebKey() (string, error) {
-	return "", errors.New("此主机仅支持更新 Magpie WebKey")
+// Keep this private, short-lived cache separate from the settings status.
+// A whole page of parallel requests shares one helper invocation. Rotating
+// the key invalidates it before and after the systemd update.
+type magpieCredential struct {
+	sync.Mutex
+	key   string
+	until time.Time
+}
+
+var magpieProxyCredential magpieCredential
+var errMagpieProxy = errors.New("无法验证 Magpie 本机入口")
+
+func (c *magpieCredential) get(fetch func() (string, error)) (string, error) {
+	c.Lock()
+	defer c.Unlock()
+	if time.Now().After(c.until) {
+		c.key = ""
+		if k, err := fetch(); err == nil && validMagpieKey(k) {
+			c.key = k
+			c.until = time.Now().Add(5 * time.Second)
+		} else {
+			c.until = time.Now().Add(300 * time.Millisecond)
+		}
+	}
+	if c.key == "" {
+		return "", errMagpieProxy
+	}
+	return c.key, nil
+}
+
+func readMagpieCredential() (string, error) {
+	if !magpieAvailable() {
+		return "", errMagpieProxy
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/usr/bin/sudo", "-n", "--", magpieHelper, "--gateway").Output()
+	if err != nil {
+		return "", errMagpieProxy
+	}
+	return string(bytes.TrimSuffix(out, []byte{'\n'})), nil
+}
+
+// Check the accepted side of each new HTTP connection before writing any
+// credential. A different local user taking port 3430 must not get a key.
+func dialMagpie(ctx context.Context, _, address string) (net.Conn, error) {
+	if address != "127.0.0.1:3430" {
+		return nil, errMagpieProxy
+	}
+	account, err := user.Lookup("magpie")
+	if err != nil || account.Uid == "0" {
+		return nil, errMagpieProxy
+	}
+	d := net.Dialer{Timeout: 3 * time.Second}
+	c, err := d.DialContext(ctx, "tcp4", address)
+	if err != nil {
+		return nil, errMagpieProxy
+	}
+	// The kernel may not have assigned the accepted socket an inode yet.
+	for attempt := 0; attempt < 4 && ctx.Err() == nil; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 5 * time.Millisecond)
+		}
+		table, err := os.Open("/proc/net/tcp")
+		if err != nil {
+			break
+		}
+		trusted := loopbackPeerUID(table, 3430, c.LocalAddr().(*net.TCPAddr).Port, account.Uid)
+		table.Close()
+		if trusted {
+			return c, nil
+		}
+	}
+	c.Close()
+	return nil, errMagpieProxy
+}
+
+func magpieGatewayKey(m Mount, tr *http.Transport) func() (string, error) {
+	if m.Remote != 3430 || m.Local != 3430 {
+		return nil
+	}
+	tr.DialContext = dialMagpie
+	return func() (string, error) {
+		return magpieProxyCredential.get(readMagpieCredential)
+	}
 }
 
 func setMagpieWebKey(key string) error {
 	if !validMagpieKey(key) {
 		return errors.New("Magpie WebKey 需为 16–4096 位字母、数字或 -._~")
 	}
+	magpieProxyCredential.Lock()
+	defer magpieProxyCredential.Unlock()
+	magpieProxyCredential.key, magpieProxyCredential.until = "", time.Time{}
 	_, err := magpieLinuxRequest(key)
 	magpieSnapshot.Lock()
 	magpieSnapshot.until = time.Time{}

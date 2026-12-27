@@ -38,6 +38,8 @@ def port(text):
 
 
 def validate(args):
+    if args == ["serve", "--bg", "--https=3430", "--set-path=/", "http://127.0.0.1:9780"]:
+        return True
     if args == ["up"] or args == ["down"]:
         return True
     if args[:1] == ["set"]:

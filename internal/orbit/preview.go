@@ -20,6 +20,7 @@ type tailAccess struct {
 	Host         string `json:"host"`
 	Account      string `json:"account"`
 	DefaultHTTPS bool   `json:"defaultHTTPS,omitempty"`
+	MagpieWeb    bool   `json:"magpieWeb,omitempty"`
 	owner        bool
 }
 

@@ -1,0 +1,29 @@
+[Unit]
+Description=Route Tailscale exit traffic through SmartClash
+Wants=network-online.target tailscaled.service smartclash.service
+After=network-online.target tailscaled.service smartclash.service
+ConditionFileIsExecutable=/usr/local/bin/mihomo
+
+[Service]
+Type=simple
+RuntimeDirectory=orbit-exit
+RuntimeDirectoryPreserve=restart
+WorkingDirectory=/usr/local/lib/orbit-exit
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/bin/python3 -IBu /usr/local/lib/orbit-exit/exit.py
+ExecStopPost=/usr/bin/python3 -IBu /usr/local/lib/orbit-exit/exit.py --cleanup
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -1,15 +1,20 @@
 package orbit
 
 import (
+	"net/http"
 	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
 )
 
-func TestMagpieLinuxWriteOnly(t *testing.T) {
-	if key, err := magpieWebKey(); key != "" || err == nil {
-		t.Fatal("Linux must not return the WebKey")
+func TestMagpieLinuxProxyBoundary(t *testing.T) {
+	tr := &http.Transport{}
+	if magpieGatewayKey(Mount{Local: 3430, Remote: 8443}, tr) != nil || tr.DialContext != nil {
+		t.Fatal("legacy entry must not gain access to Linux WebKey")
+	}
+	if magpieGatewayKey(Mount{Local: 3430, Remote: 3430}, tr) == nil || tr.DialContext == nil {
+		t.Fatal("Magpie gateway must verify the socket owner")
 	}
 	for _, key := range []string{"", strings.Repeat("a", 15), strings.Repeat("b", 4097), "alpha-test-key-1234\n", "alpha-test-key-1234!", "alpha-test-key-1234中"} {
 		if err := setMagpieWebKey(key); err == nil {
@@ -20,6 +25,24 @@ func TestMagpieLinuxWriteOnly(t *testing.T) {
 		if !validMagpieKey(key) {
 			t.Fatal("rejected supported key")
 		}
+	}
+}
+
+func TestMagpieCredentialCoalesces(t *testing.T) {
+	var cache magpieCredential
+	calls := 0
+	fetch := func() (string, error) { calls++; return "fixture-credential", nil }
+	for range 10 {
+		if k, err := cache.get(fetch); err != nil || k != "fixture-credential" {
+			t.Fatal("unable to read credential")
+		}
+	}
+	if calls != 1 {
+		t.Fatal("helper ran for each static asset")
+	}
+	var invalid magpieCredential
+	if k, err := invalid.get(func() (string, error) { return "bad", nil }); k != "" || err == nil {
+		t.Fatal("invalid helper reply accepted")
 	}
 }
 
@@ -84,6 +107,13 @@ read_file,replace_file=helper["read_file"],helper["replace_file"]
 helper["open_directory"]=lambda: os.open(os.devnull, os.O_RDONLY)
 helper["read_file"]=lambda folder:data
 helper["replace_file"]=replace
+data=old
+os.environ["SUDO_USER"]="other"
+rejected(helper["gateway_key"])
+os.environ["SUDO_USER"]="orbit"
+assert helper["gateway_key"]()==b"a"*64
+state="inactive"
+rejected(helper["gateway_key"])
 for state,fail,expected,calls,result in [
     ("inactive",0,new,[],{"ok":True}),
     ("failed",0,new,[],{"ok":True}),

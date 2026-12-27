@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IS
-"""Write-only WebKey management for the installed Magpie systemd unit."""
+"""Manage Magpie WebKey and supply the isolated local Orbit gateway."""
 import fcntl
 import http.client
 import json
@@ -158,9 +158,25 @@ def handle(request):
         os.close(folder)
 
 
+def gateway_key():
+    # A separate sudo command, never an action accepted by the JSON API.
+    if os.environ.get("SUDO_USER") != "orbit" or not ready():
+        raise ValueError()
+    folder = open_directory()
+    try:
+        return read_file(folder).split(b"=", 1)[1].rstrip(b"\n")
+    finally:
+        os.close(folder)
+
+
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 1 or os.geteuid() != 0:
+        if os.geteuid() != 0:
+            raise ValueError()
+        if sys.argv[1:] == ["--gateway"]:
+            sys.stdout.buffer.write(gateway_key() + b"\n")
+            sys.exit(0)
+        if len(sys.argv) != 1:
             raise ValueError()
         raw = sys.stdin.buffer.readline(8193)
         if len(raw) > 8192 or not raw.endswith(b"\n"):

@@ -319,7 +319,7 @@ func (s *Server) checkShare(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		t := readTailSnapshot()
-		if cfg.Gateway {
+		if cfg.Gateway || remote == 3430 {
 			s.markGateways(&t, loadTailAccess(s.file))
 		}
 		route, ok := externalProbeRoute(t, port, remote)

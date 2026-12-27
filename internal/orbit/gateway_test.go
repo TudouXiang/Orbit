@@ -4,9 +4,61 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestBoardMagpieWeb(t *testing.T) {
+	s := &Server{port: 9780, file: filepath.Join(fixtureDir(t), "services.json")}
+	a := tailAccess{Host: originalHost, Account: accountID(testOwner), owner: true, DefaultHTTPS: true}
+	if s.webGateways(a) != nil {
+		t.Fatal("implicit gateway")
+	}
+	a.MagpieWeb, a.owner = true, false
+	if s.webGateways(a) != nil {
+		t.Fatal("preview must not receive a gateway")
+	}
+	a.owner = true
+	gateways := s.webGateways(a)
+	if len(gateways) != 1 || gateways[defaultDNS+":3430"] == nil {
+		t.Fatal("board entry outside dedicated port")
+	}
+	if err := storePrivate(s.file+".owner", a); err != nil {
+		t.Fatal(err)
+	}
+	h := s.handler()
+	short := defaultHTTPSRequest(h, defaultDNS, "/magpie/?k=discard", nil)
+	if short.Code != 302 || short.Header().Get("Location") != "https://"+defaultDNS+":3430/" {
+		t.Fatal("missing Magpie shortcut")
+	}
+	for _, host := range []string{defaultDNS, defaultDNS + ":3430"} {
+		for _, reject := range []func(*http.Request){
+			func(r *http.Request) { r.Header.Set("Tailscale-User-Login", "another@example.org") },
+			func(r *http.Request) { r.Header.Set("Tailscale-Funnel-Request", "true") },
+			func(r *http.Request) { r.Header.Set("X-Forwarded-Host", originalHost) },
+			func(r *http.Request) { r.Header.Set("Origin", "https://"+originalHost) },
+			func(r *http.Request) { *r = *r.WithContext(context.Background()) },
+		} {
+			if w := defaultHTTPSRequest(h, host, "/magpie", reject); w.Code != 403 {
+				t.Fatalf("accepted unauthorized request on %s", host)
+			}
+		}
+	}
+	ts := Tail{DNS: defaultDNS, login: testOwner, Routes: []Route{
+		{Local: 9780, Remote: 3430, Simple: true}, {Local: 9780, Remote: 8443, Simple: true},
+		{Local: 9780, Remote: 443, Simple: true}, {Local: 3430, Remote: 3430, Simple: true},
+	}}
+	s.markGateways(&ts, a)
+	if !ts.Routes[0].Gateway || ts.Routes[0].Local != 3430 {
+		t.Fatal("Magpie entry not linked to service")
+	}
+	for _, route := range ts.Routes[1:] {
+		if route.Gateway {
+			t.Fatal("adopted unrelated entry")
+		}
+	}
+}
 
 func TestLegacyAccess(t *testing.T) {
 	s := &Server{port: 9780, config: Config{Gateway: true}}

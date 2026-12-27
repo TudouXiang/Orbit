@@ -62,6 +62,12 @@ func (s *Server) handler() http.Handler {
 			if access.owner {
 				r = r.WithContext(context.WithValue(r.Context(), ownerKey{}, true))
 				h.Set("X-Orbit-Owner", "1")
+				if access.MagpieWeb && root != "" && r.Host == root && gateways[root+":3430"] != nil &&
+					strings.TrimSuffix(r.URL.Path, "/") == "/magpie" && viaServe(r) {
+					h.Set("Location", "https://"+root+":3430/")
+					w.WriteHeader(http.StatusFound)
+					return
+				}
 			} else {
 				h.Set("X-Orbit-Preview", "1")
 			}

@@ -7,3 +7,4 @@ orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password start -- mihomo.
 orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password stop -- mihomo.service
 orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password restart -- mihomo.service
 orbit ALL=(root) NOPASSWD: /usr/local/sbin/orbit-magpie-key ""
+orbit ALL=(root) NOPASSWD: /usr/local/sbin/orbit-magpie-key --gateway

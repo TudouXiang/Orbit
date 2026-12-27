@@ -1,0 +1,41 @@
+# Owned exclusively by orbit-exit. Nothing is intercepted until the
+# supervisor confirms both sockets and grants a short-lived interface lease.
+table inet orbit_exit {
+    set ingress {
+        type ifname
+        flags timeout
+        timeout 15s
+    }
+
+    counter tcp4 {}
+    counter udp4 {}
+    counter tcp6 {}
+    counter udp6 {}
+
+    chain ingress_filter {
+        type filter hook prerouting priority -140; policy accept;
+        iifname @ingress jump forward_public
+    }
+
+    chain forward_public {
+        meta l4proto != { tcp, udp } return
+        fib daddr type local return
+        tcp dport 22 return
+        ip saddr != 100.64.0.0/10 return
+        ip6 saddr != fd7a:115c:a1e0::/48 return
+        ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8,
+                   169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24,
+                   192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24,
+                   203.0.113.0/24, 224.0.0.0/3 } return
+        ip6 daddr != 2000::/3 return
+        ip6 daddr 2001:db8::/32 return
+
+        # Retain old connections on their original path when enabling the service.
+        ct state new ct mark set ct mark | 0x20000000
+        ct mark & 0x20000000 == 0 return
+        meta l4proto tcp tproxy ip to 127.0.0.1:17933 meta mark set meta mark | 0x20000000 counter name tcp4 accept
+        meta l4proto udp tproxy ip to 127.0.0.1:17933 meta mark set meta mark | 0x20000000 counter name udp4 accept
+        meta l4proto tcp tproxy ip6 to [::1]:17933 meta mark set meta mark | 0x20000000 counter name tcp6 accept
+        meta l4proto udp tproxy ip6 to [::1]:17933 meta mark set meta mark | 0x20000000 counter name udp6 accept
+    }
+}

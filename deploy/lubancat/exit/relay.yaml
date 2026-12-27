@@ -1,0 +1,53 @@
+mode: rule
+log-level: error
+ipv6: true
+allow-lan: false
+profile:
+  store-selected: false
+  store-fake-ip: false
+sniffer:
+  enable: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    TLS:
+      ports: [443, 8443, 9443]
+    QUIC:
+      ports: [443]
+  skip-domain:
+    - "+.ts.net"
+    - "+.tailscale.com"
+    - "+.local"
+    - "+.lan"
+    - "+.internal"
+    - "+.localhost"
+    - "+.home.arpa"
+listeners:
+  - name: exit4
+    type: tproxy
+    listen: 127.0.0.1
+    port: 17933
+    udp: true
+  - name: exit6
+    type: tproxy
+    listen: "::1"
+    port: 17933
+    udp: true
+proxies:
+  - name: SmartClash
+    type: socks5
+    server: 127.0.0.1
+    port: __SMART_PORT__
+    udp: true
+rules:
+  - DOMAIN,localhost,REJECT
+  - IP-CIDR,127.0.0.0/8,REJECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,REJECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,REJECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,REJECT,no-resolve
+  - IP-CIDR,169.254.0.0/16,REJECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,REJECT,no-resolve
+  - IP-CIDR6,::1/128,REJECT,no-resolve
+  - IP-CIDR6,fc00::/7,REJECT,no-resolve
+  - IP-CIDR6,fe80::/10,REJECT,no-resolve
+  - MATCH,SmartClash

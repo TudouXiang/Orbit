@@ -520,7 +520,10 @@ function serviceMarkup(s, m, current, pin) {
   let network
   if (state.tail.error) network = btn('network', 'alert', state.tail.error, '不可用', 'unavailable')
   else if (m && !active) network = btn('toggle', 'alert', '检查已失效的共享记录', '需核对', 'unavailable')
-  else if (state.config.gateway && ([3430, 9098].includes(s.port) || (s.port === 6767 && mapped?.gateway)))
+  else if (
+    (state.magpieWeb && s.port === 3430) ||
+    (state.config.gateway && ([3430, 9098].includes(s.port) || (s.port === 6767 && mapped?.gateway)))
+  )
     network = btn('gateway', 'lock', '管理仅本人可用的入口', mapped?.gateway ? '仅本人' : '管理入口', 'external-route')
   else if (routeIndex.has(s.port) && !active)
     network =
@@ -583,7 +586,7 @@ function routeRow(r) {
   const addr = address(r)
   return `<div class="row" data-port="${r.local}" data-remote="${r.remote}">${tile(s?.icon || 'globe')}<div class="identity"><b>${escapeText(s?.name || (r.local ? '本机服务' : '外部规则'))} · ${r.local ? ':' + r.local + ' → ' : ''}:${r.remote}</b><small>${escapeText(addr || '自定义转发')}</small></div>
  ${managed ? work.route(m) : work.externalRoute(r)}${addr ? btn('remote', 'copy', '复制远程地址') : ''}${r.url ? link(addr, '打开远程地址') : ''}
- ${r.gateway ? btn('gateway', 'lock', '管理原 Harbor 入口', '管理', 'soft') : managed ? btn('toggle', 'close', '关闭共享', '关闭', 'soft') : '<span class="external">外部只读</span>'}</div>`
+ ${r.gateway ? btn('gateway', 'lock', state.magpieWeb ? '管理 Magpie 入口' : '管理原 Harbor 入口', '管理', 'soft') : managed ? btn('toggle', 'close', '关闭共享', '关闭', 'soft') : '<span class="external">外部只读</span>'}</div>`
 }
 const journal = (() => {
   let extra = [],
@@ -986,7 +989,8 @@ function toggle(s, minutes = 0, selfOnly = false) {
     if (m.dns !== t.dns) return toast('请切换回原 Tailscale 节点', true)
     return confirmAction('forget', s)
   }
-  if (state.config.gateway && [3430, 9098].includes(s.port)) return settings('plugins', 'orbit-gateway')
+  if ((state.magpieWeb && s.port === 3430) || (state.config.gateway && [3430, 9098].includes(s.port)))
+    return settings('plugins', 'orbit-gateway')
   if (routeIndex.has(s.port)) {
     location.hash = 'tailscale'
     toast('外部共享仅供查看', false, 'lock')

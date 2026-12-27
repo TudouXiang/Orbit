@@ -276,6 +276,11 @@ func (s *Server) apply(a Action, cfg *Config) (string, error) {
 		m.Expires = deadlineFor(a.Minutes)
 		return "修改共享时长 · " + v.Name, nil
 	case "mount":
+		if !cfg.Gateway && (v.Port == 3430 || v.Remote == 3430) {
+			if _, entries := s.gatewayProfile(loadTailAccess(s.file)); findGateway(entries, 3430).Remote != 0 {
+				return "", errors.New("请在设置 → 插件设置 → Magpie 入口管理此共享")
+			}
+		}
 		if cfg.Gateway && (v.Port == 3430 || v.Port == 9098 || gatewayFor(v.Remote).Remote != 0) {
 			return "", errors.New("请在设置 → 插件设置 → 原 Harbor 入口管理此共享")
 		}

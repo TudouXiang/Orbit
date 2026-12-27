@@ -1,7 +1,6 @@
 package orbit
 
 import (
-	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -28,8 +27,16 @@ var legacyEntries = [...]gatewayEntry{
 	{Name: "Orbit · 原首页和短链接", Local: 9780, Remote: 443, kind: "redirect"},
 }
 
+var magpieEntries = [...]gatewayEntry{
+	{Name: "Magpie Web", Local: 3430, Remote: 3430, kind: "magpie", path: "/magpie"},
+}
+
 func gatewayFor(remote int) gatewayEntry {
-	for _, e := range legacyEntries {
+	return findGateway(legacyEntries[:], remote)
+}
+
+func findGateway(entries []gatewayEntry, remote int) gatewayEntry {
+	for _, e := range entries {
 		if e.Remote == remote {
 			return e
 		}
@@ -37,11 +44,19 @@ func gatewayFor(remote int) gatewayEntry {
 	return gatewayEntry{}
 }
 
-func (s *Server) gatewayDNS(a tailAccess) string {
-	if !s.currentConfig().Gateway {
-		return ""
+// The board opt-in grants only the Magpie entry. It must never bring up the
+// Windows host's legacy apps, aliases, or their Serve management controls.
+func (s *Server) gatewayProfile(a tailAccess) (string, []gatewayEntry) {
+	dns := s.ownerDNS(a)
+	if dns != "" {
+		if s.currentConfig().Gateway {
+			return dns, legacyEntries[:]
+		}
+		if a.MagpieWeb {
+			return dns, magpieEntries[:]
+		}
 	}
-	return s.ownerDNS(a)
+	return "", nil
 }
 
 func legacyShortcut(path string) int {
@@ -75,24 +90,23 @@ func legacyIndex(dns string) http.Handler {
 	})
 }
 func (s *Server) webGateways(a tailAccess) map[string]http.Handler {
-	dns := s.gatewayDNS(a)
+	dns, entries := s.gatewayProfile(a)
 	if dns == "" {
 		return nil
 	}
-	result := make(map[string]http.Handler, len(legacyEntries))
-	for _, e := range legacyEntries {
+	result := make(map[string]http.Handler, len(entries))
+	for _, e := range entries {
 		m := Mount{Local: e.Local, Remote: e.Remote, Account: a.Account, DNS: dns}
 		var h http.Handler
 		if e.kind == "redirect" {
 			h = legacyIndex(dns)
 		} else {
 			tr := &http.Transport{IdleConnTimeout: 30 * time.Second, MaxIdleConnsPerHost: 8, ResponseHeaderTimeout: 90 * time.Second}
-			h = migratedHandler(e.kind, m, tr, func() (string, error) {
-				if !magpieWebTargetReady() {
-					return "", errors.New("Magpie 未运行")
-				}
-				return magpieWebKey()
-			})
+			var key func() (string, error)
+			if e.kind == "magpie" {
+				key = magpieGatewayKey(m, tr)
+			}
+			h = migratedHandler(e.kind, m, tr, key)
 		}
 		next := guardOwner(m, h)
 		host := m.authority()
@@ -114,11 +128,12 @@ func (s *Server) webGateways(a tailAccess) map[string]http.Handler {
 
 // Annotate a snapshot only. Serve mutation and expiry always use the raw target.
 func (s *Server) markGateways(t *Tail, a tailAccess) {
-	if t.Error != "" || t.DNS == "" || s.gatewayDNS(a) != t.DNS || accountID(t.login) != a.Account {
+	dns, entries := s.gatewayProfile(a)
+	if t.Error != "" || t.DNS == "" || dns != t.DNS || accountID(t.login) != a.Account {
 		return
 	}
 	for i, r := range t.Routes {
-		if e := gatewayFor(r.Remote); e.Remote != 0 && r.Local == s.port && r.Simple && !r.TCP {
+		if e := findGateway(entries, r.Remote); e.Remote != 0 && r.Local == s.port && r.Simple && !r.TCP {
 			t.Routes[i].Local = e.Local
 			t.Routes[i].Gateway = true
 		}
@@ -128,7 +143,7 @@ func (s *Server) gatewaySettings(w http.ResponseWriter, r *http.Request, a tailA
 	if !s.operatorOnly(w, r) {
 		return
 	}
-	dns := s.gatewayDNS(a)
+	dns, entries := s.gatewayProfile(a)
 	if dns == "" {
 		http.NotFound(w, r)
 		return
@@ -143,7 +158,7 @@ func (s *Server) gatewaySettings(w http.ResponseWriter, r *http.Request, a tailA
 		if !orbitBody(w, r, &req) {
 			return
 		}
-		if req.DNS != dns || req.Enabled == nil || gatewayFor(req.Remote).Remote == 0 {
+		if req.DNS != dns || req.Enabled == nil || findGateway(entries, req.Remote).Remote == 0 {
 			http.Error(w, "请刷新后核对原入口", 400)
 			return
 		}
@@ -174,7 +189,7 @@ func (s *Server) gatewaySettings(w http.ResponseWriter, r *http.Request, a tailA
 		}
 	}
 	s.markGateways(&t, a)
-	items := legacyEntries
+	items := append([]gatewayEntry(nil), entries...)
 	for i, e := range items {
 		if e.Remote == 443 && a.DefaultHTTPS {
 			items[i].Name = "Orbit · 默认首页和短链接"
