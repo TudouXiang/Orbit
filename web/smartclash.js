@@ -273,7 +273,7 @@ const smartClashDesk = (() => {
       const d = await call({ op, revision: data.revision, ...extra })
       if (s !== session) return
       if (op === 'preview') {
-        preview(d)
+        preview(d, extra)
         return
       }
       accept(d)
@@ -502,10 +502,20 @@ const smartClashDesk = (() => {
       (f) => action('preview', { data: f.get('data'), name: f.get('name') }),
     )
   }
-  function preview(d) {
+  function preview(d, submitted) {
+    const issues = d.failures || []
+    const failed = issues.map((f) => '第 ' + f.line + ' 行 · ' + f.reason)
+    if (!d.sources?.length || !d.ticket) {
+      ticket = null
+      error(failed.join('　') || '没有可导入的订阅，请检查链接。')
+      return
+    }
     ticket = d.ticket
     dialog(
       '确认订阅变更',
+      (issues.length
+        ? '<p class="sc-warn">' + failed.map(esc).join('<br>') + '</p>' + btn('fix-feed', '返回修改链接')
+        : '') +
       d.sources
         .map(
           (s) =>
@@ -513,7 +523,7 @@ const smartClashDesk = (() => {
               s.regions,
             )
               .map(([k, v]) => esc(k || '待分类') + ' ' + v)
-              .join('　')}</small></div>`,
+              .join('　')}</small>${s.names?.length ? '<details class="sc-names"><summary>查看节点名称</summary>' + s.names.map(esc).join('<br>') + '</details>' : ''}</div>`,
         )
         .join('') +
         (d.empty?.length
@@ -528,12 +538,20 @@ const smartClashDesk = (() => {
           : '') +
         (!data.groups.length ? '<p>首次导入会创建「全部线路」组，可再按地区或单个节点调整。</p>' : '') +
         (data.running ? '<p>应用订阅将更换代理内核，正在使用代理的连接可能中断。</p>' : ''),
-      '确认导入',
+      issues.length ? '只导入可用订阅' : '确认导入',
       () =>
         action('apply', { ticket }, '订阅已保存', () => {
           tab = 'groups'
         }),
     )
+    const back = q('dialog [data-sc="fix-feed"]')
+    if (back) back.onclick = (event) => {
+      event.stopPropagation()
+      if (busy) return
+      importer()
+      q('dialog [name="data"]').value = submitted.data || ''
+      q('dialog [name="name"]').value = submitted.name || ''
+    }
   }
   function editorGroup(create) {
     const start = create ? { id: '', name: '', style: 'balance', auto: true, limit: 180 } : active()

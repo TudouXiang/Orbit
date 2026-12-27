@@ -307,3 +307,23 @@ func BenchmarkLabels(b *testing.B) {
 		}
 	}
 }
+
+func TestSubscriptionStatusMessages(t *testing.T) {
+	for _, tc := range []struct {
+		code       int
+		body, want string
+	}{
+		{403, "<title>Forbidden</title><p>token is error</p>", "订阅令牌无效"},
+		{403, "permission denied", "服务商拒绝访问"},
+		{401, "INVALID TOKEN", "订阅令牌无效"},
+		{429, "", "过于频繁"},
+		{503, "", "HTTP 503"},
+	} {
+		_, _, err := fetch(t.Context(), "https://public.example.org/sub?token=secret", "src", roundTrip(func(req *http.Request) (*http.Response, error) {
+			return reply(tc.code, nil, tc.body+"secret"), nil
+		}))
+		if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("unexpected message %v", err)
+		}
+	}
+}

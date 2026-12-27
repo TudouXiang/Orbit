@@ -37,6 +37,7 @@ type Server struct {
 	activeBridges sync.Map
 	guards        map[int]*bridge
 	desktop       desktopState
+	openWindow    bool
 	views         toolViews
 	processes     ProcessManager
 	operator      string
@@ -70,6 +71,7 @@ func main() {
 	flag.IntVar(&app.port, "port", 9780, "HTTP port on 127.0.0.1")
 	flag.StringVar(&app.file, "config", filepath.Join(base, "Orbit", "services.json"), "configuration file")
 	noDesktop := flag.Bool("no-desktop", false, "Disable Windows tray and global hotkey")
+	flag.BoolVar(&app.openWindow, "open", false, "Open the native Windows window on launch")
 	flag.Parse()
 	os.Unsetenv("ORBIT_PASSWORD")
 	// Start the first CPU measurement while loading the dashboard.
@@ -88,6 +90,9 @@ func main() {
 	server.RegisterOnShutdown(app.states.stopStreams)
 	ln, err := net.Listen("tcp4", server.Addr)
 	if err != nil {
+		if !*noDesktop && app.port == 9780 && app.activateDesktop(err) {
+			return
+		}
 		log.Fatal(err)
 	}
 	log.Printf("Orbit   http://%s   %s", ln.Addr(), app.file)

@@ -14,7 +14,7 @@ go run .
 
 浏览器打开 [127.0.0.1:9780](http://127.0.0.1:9780/)。请使用普通用户运行。Tailscale、系统服务和第三方插件按需配置。项目不包含账号、节点绑定和第三方工具二进制。
 
-[Windows 程序绑定](LOCAL_BINDINGS.md) · [LubanCat 安装](deploy/lubancat/README.md) · [插件开发](PLUGINS.md) · [贡献与性能测试](CONTRIBUTING.md) · [构建与发布](docs/release.md)
+[Rust 桌面端](native/README.md) · [Windows 程序绑定](LOCAL_BINDINGS.md) · [LubanCat 安装](deploy/lubancat/README.md) · [插件开发](PLUGINS.md) · [贡献与性能测试](CONTRIBUTING.md) · [构建与发布](docs/release.md)
 
 ## 设置
 
@@ -36,7 +36,7 @@ Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保
 
 LubanCat 的安装、备份和升级见 [LubanCat 维护说明](deploy/lubancat/README.md)。
 
-- Windows x64 双击 `Orbit.exe`，在同一台电脑打开 [http://127.0.0.1:9780](http://127.0.0.1:9780)。保留控制台窗口，结束程序可按 Ctrl+C。提示端口被占用时，先检查是否已启动。
+- Windows x64 单文件发布版双击 `Orbit.exe`，在同一台电脑打开 [http://127.0.0.1:9780](http://127.0.0.1:9780)。也可点击托盘图标打开原生桌面，或使用 `Orbit.exe -open` 直接显示主窗口。保留后台进程即可，关闭主窗口会回到托盘。
 - Debian / Armbian ARM64 将 `orbit-linux-arm64` 复制到设备后执行 `chmod +x orbit-linux-arm64` 和 `./orbit-linux-arm64`。无桌面时，从电脑执行 `ssh -N -L 9780:127.0.0.1:9780 用户名@设备地址` 并打开上面的地址。电脑本地已经使用 9780 时，可让设备端执行 `./orbit-linux-arm64 -port 9781`，隧道两端和浏览器同时改用 9781。
 - 面板仅监听 IPv4 回环地址。普通账户默认无需登录，本机其他用户和进程也可调用它。多人主机上请在运行前设置环境变量 `ORBIT_PASSWORD`，用户名固定为 `orbit`。以管理员或 root 运行且未指定密码时，启动终端会打印一次性生成的本次运行密码。请优先使用只具备所需权限的普通账户。
 - 默认只允许在本机管理。普通服务列表拒绝挂载面板自身端口。获取系统服务或 Tailscale 的操作权限需要由操作系统单独授权。

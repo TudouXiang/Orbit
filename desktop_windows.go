@@ -98,7 +98,7 @@ func trayString(s string) *uint16 {
 	return p
 }
 
-func (s *Server) startDesktop() func() {
+func (s *Server) startLegacyDesktop() func() {
 	ready, done := make(chan uintptr, 1), make(chan struct{})
 	go func() {
 		defer close(done)

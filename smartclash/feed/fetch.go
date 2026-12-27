@@ -153,6 +153,26 @@ func Fetch(ctx context.Context, rawURL, source string) ([]Node, Quota, error) {
 	return fetch(ctx, rawURL, source, subscriptionHTTP)
 }
 
+// Providers sometimes return an HTML page containing an account-specific
+// explanation. Read a bounded prefix and return only fixed, local messages.
+func subscriptionStatus(resp *http.Response) error {
+	status := resp.StatusCode
+	if status == 401 || status == 403 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+		page := strings.ToLower(string(raw))
+		for _, hint := range []string{"token is error", "invalid token", "token is invalid", "token expired", "token has expired", "订阅令牌无效", "订阅链接已失效"} {
+			if strings.Contains(page, hint) {
+				return fmt.Errorf("订阅令牌无效或已过期（HTTP %d），请从服务商重新复制订阅链接", status)
+			}
+		}
+		return fmt.Errorf("服务商拒绝访问（HTTP %d），请核对订阅地址和套餐状态", status)
+	}
+	if status == 429 {
+		return errors.New("订阅请求过于频繁（HTTP 429），请稍后重试")
+	}
+	return fmt.Errorf("订阅服务返回 HTTP %d", status)
+}
+
 func fetch(ctx context.Context, rawURL, source string, transport http.RoundTripper) ([]Node, Quota, error) {
 	if ValidateURL(rawURL) != nil {
 		return nil, Quota{}, errAddress
@@ -181,7 +201,7 @@ func fetch(ctx context.Context, rawURL, source string, transport http.RoundTripp
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, Quota{}, fmt.Errorf("订阅服务返回 HTTP %d", resp.StatusCode)
+		return nil, Quota{}, subscriptionStatus(resp)
 	}
 	if resp.ContentLength > MaxBytes {
 		return nil, Quota{}, errSize

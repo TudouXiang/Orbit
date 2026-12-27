@@ -1027,3 +1027,12 @@
     transition: none;
   }
 }
+
+.sc-review .sc-names {
+  margin-top: 8px;
+  max-height: 13rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.sc-review .sc-names summary { cursor: pointer; }

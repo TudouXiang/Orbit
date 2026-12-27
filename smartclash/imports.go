@@ -111,49 +111,102 @@ func merge(c config, changes []Source) config {
 	}
 	return c
 }
-func (s *Service) stage(ctx context.Context, v *runtime, a command) (any, error) {
-	var jobs []Source
-	var report feed.Report
-	name := strings.TrimSpace(a.Name)
-	raw := strings.TrimSpace(a.Data)
-	if a.ID != "" {
-		for _, src := range v.c.Sources {
-			if src.ID == a.ID && src.URL != "" {
-				jobs = append(jobs, src)
-			}
+
+type importLine struct {
+	line   int
+	source Source
+	err    error
+}
+
+type importFailure struct {
+	Line   int    `json:"line"`
+	Reason string `json:"reason"`
+}
+
+type fetchSource func(context.Context, string, string) ([]feed.Node, feed.Quota, error)
+
+// An invalid first line must not turn the rest of a URL list into local YAML.
+// A pasted Clash document, on the other hand, may contain its own web links.
+func remoteList(data string) bool {
+	for line := range strings.SplitSeq(data, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
 		}
-		if len(jobs) == 0 {
-			return nil, errors.New("请选择有效的远程订阅")
+		if strings.HasPrefix(line, "https://") || strings.HasPrefix(line, "http://") {
+			return true
 		}
-	} else if strings.HasPrefix(raw, "https://") {
-		seen := map[string]bool{}
-		for _, src := range v.c.Sources {
-			seen[src.URL] = true
+		if strings.HasPrefix(line, "{") || strings.HasPrefix(line, "[") || strings.HasPrefix(line, "- ") ||
+			strings.HasSuffix(line, ":") || strings.Contains(line, ": ") {
+			return false
 		}
-		for line := range strings.SplitSeq(raw, "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			if len(jobs) >= 8 {
-				return nil, errors.New("每批最多导入 8 个订阅")
-			}
-			if err := feed.ValidateURL(line); err != nil {
-				return nil, err
-			}
-			if seen[line] {
-				return nil, errors.New("订阅重复，请使用更新按钮")
-			}
+	}
+	return false
+}
+
+func subscriptionLines(data string, current []Source) ([]importLine, error) {
+	seen := make(map[string]bool, len(current))
+	for _, src := range current {
+		seen[src.URL] = true
+	}
+	var rows []importLine
+	number := 0
+	for line := range strings.SplitSeq(data, "\n") {
+		number++
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if len(rows) >= 8 {
+			return nil, errors.New("每批最多导入 8 个订阅")
+		}
+		row := importLine{line: number}
+		if err := feed.ValidateURL(line); err != nil {
+			row.err = err
+		} else if seen[line] {
+			row.err = errors.New("订阅重复，请使用更新按钮")
+		} else {
 			seen[line] = true
 			u, _ := url.Parse(line)
 			label := u.Hostname()
 			if len(label) > 45 {
 				label = "远程订阅"
 			}
-			jobs = append(jobs, Source{ID: rand.Text(), URL: line, Name: label})
+			row.source = Source{ID: rand.Text(), URL: line, Name: label}
 		}
-		if len(jobs) == 1 && name != "" {
-			jobs[0].Name = name
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+func (s *Service) stage(ctx context.Context, v *runtime, a command) (any, error) {
+	return s.stageWith(ctx, v, a, feed.Fetch)
+}
+
+func (s *Service) stageWith(ctx context.Context, v *runtime, a command, fetch fetchSource) (any, error) {
+	// A new attempt always revokes the previous ticket, including when every
+	// new line fails. Never let a confirmation apply a stale preview.
+	s.pending = nil
+	var rows []importLine
+	var report feed.Report
+	name := strings.TrimSpace(a.Name)
+	if a.ID != "" {
+		for _, src := range v.c.Sources {
+			if src.ID == a.ID && src.URL != "" {
+				rows = append(rows, importLine{line: 1, source: src})
+			}
+		}
+		if len(rows) == 0 {
+			return nil, errors.New("请选择有效的远程订阅")
+		}
+	} else if remoteList(a.Data) {
+		var err error
+		rows, err = subscriptionLines(a.Data, v.c.Sources)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 1 && name != "" {
+			rows[0].source.Name = name
 		}
 	} else {
 		if name == "" {
@@ -161,30 +214,53 @@ func (s *Service) stage(ctx context.Context, v *runtime, a command) (any, error)
 		}
 		item := Source{ID: rand.Text(), Name: name}
 		var err error
-		item.Nodes, report, err = feed.ParseWithReport([]byte(raw), item.ID)
+		item.Nodes, report, err = feed.ParseWithReport([]byte(strings.TrimSpace(a.Data)), item.ID)
 		if err != nil {
 			return nil, err
 		}
-		jobs = []Source{item}
+		rows = []importLine{{line: 1, source: item}}
 	}
-	if len(jobs) == 0 {
-		return nil, errors.New("未找到订阅内容")
-	}
-	failures := make([]error, len(jobs))
 	var wg sync.WaitGroup
-	for i := range jobs {
-		if jobs[i].URL != "" {
-			wg.Go(func() { f := &jobs[i]; f.Nodes, f.Quota, failures[i] = feed.Fetch(ctx, f.URL, f.ID) })
+	for i := range rows {
+		row := &rows[i]
+		if row.err == nil && row.source.URL != "" {
+			wg.Go(func() {
+				f := &row.source
+				f.Nodes, f.Quota, row.err = fetch(ctx, f.URL, f.ID)
+			})
 		}
 	}
 	wg.Wait()
-	var diff []any
-	for i := range jobs {
-		f := &jobs[i]
-		if failures[i] != nil {
-			return nil, failures[i]
-		}
+
+	next := v.c
+	changes := make([]Source, 0, len(rows))
+	failures := make([]importFailure, 0)
+	diff := make([]any, 0, len(rows))
+	for _, row := range rows {
+		f := row.source
 		f.Updated = time.Now().Unix()
+		if row.err == nil {
+			// Validate cumulative limits in input order. A large subscription
+			// that will not fit must not displace a later, smaller one.
+			candidate := merge(next, []Source{f})
+			if row.err = candidate.validate(); row.err == nil {
+				next = candidate
+			}
+		}
+		if row.err != nil {
+			if len(rows) == 1 {
+				return nil, row.err
+			}
+			// The feed package returns public diagnostics, never upstream
+			// bodies or URL errors. Reject raw transport details defensively.
+			reason := row.err.Error()
+			if len(reason) > 384 || strings.ContainsAny(reason, ":/@#?&=\\\r\n") {
+				reason = "订阅下载失败，请检查网址或网络"
+			}
+			failures = append(failures, importFailure{row.line, reason})
+			continue
+		}
+		changes = append(changes, f)
 		prev := map[string]bool{}
 		for _, src := range v.c.Sources {
 			if f.ID == src.ID {
@@ -194,27 +270,30 @@ func (s *Service) stage(ctx context.Context, v *runtime, a command) (any, error)
 			}
 		}
 		regions := map[string]int{}
+		names := make([]string, 0, len(f.Nodes))
 		added := 0
 		for _, n := range f.Nodes {
+			names = append(names, n.Name)
 			if !prev[n.ID] {
 				added++
 			}
 			delete(prev, n.ID)
 			regions[n.Region]++
 		}
-		diff = append(diff, map[string]any{"name": f.Name, "regions": regions, "count": len(f.Nodes), "added": added, "removed": len(prev)})
+		diff = append(diff, map[string]any{"name": f.Name, "names": names, "regions": regions, "count": len(f.Nodes), "added": added, "removed": len(prev)})
 	}
-	next := merge(v.c, jobs)
-	if err := next.validate(); err != nil {
-		return nil, err
+	out := map[string]any{"sources": diff, "failures": failures, "empty": []string{}, "report": report}
+	if len(changes) == 0 {
+		return out, nil
 	}
 	p := compile(next)
-	var empty []string
+	empty := []string{}
 	for _, g := range next.Groups {
 		if len(p.members[g.ID]) == 0 {
 			empty = append(empty, g.Name)
 		}
 	}
-	s.pending = &preview{rand.Text(), time.Now().Add(5 * time.Minute), jobs}
-	return map[string]any{"ticket": s.pending.key, "sources": diff, "empty": empty, "report": report}, nil
+	s.pending = &preview{rand.Text(), time.Now().Add(5 * time.Minute), changes}
+	out["ticket"], out["empty"] = s.pending.key, empty
+	return out, nil
 }

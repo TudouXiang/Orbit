@@ -1,6 +1,6 @@
 # Orbit 版本构建与草稿发布
 
-[Orbit CI and draft release](../.github/workflows/orbit.yml) 在每次分支推送和拉取请求中分别用 Windows 与 Ubuntu 运行模块校验、`go vet` 和 `go test`。Go 版本从 `go.mod` 读取，当前为 1.26.1。Ubuntu 还检查内嵌脚本语法，并针对快照、服务发现和设备控制运行竞态测试。
+[Orbit CI and draft release](../.github/workflows/orbit.yml) 在每次分支推送和拉取请求中分别用 Windows 与 Ubuntu 运行模块校验、`go vet` 和 `go test`。Go 版本从 `go.mod` 读取，当前为 1.26.1。Windows 在发布前编译并测试 Rust 客户端，交给打包步骤嵌入 Windows 单文件。Ubuntu 还检查内嵌脚本语法，并针对快照、服务发现和设备控制运行竞态测试。
 
 ## 准备 v0.2.0
 
@@ -46,7 +46,8 @@ go test -count=1 ./...
 export CGO_ENABLED=0
 version=v0.2.0
 flags="-s -w -X main.buildVersion=$version"
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$flags" -o Orbit-windows-amd64.exe .
+# 先按 native/README.md 在 Windows 构建，复制同一版本的 native/Orbit-Desktop.exe 到此目录下的 native/。
+GOOS=windows GOARCH=amd64 go build -tags orbit_native -trimpath -ldflags "$flags" -o Orbit-windows-amd64.exe .
 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$flags" -o orbit-linux-arm64 .
 python3 -B deploy/lubancat/pack.py
 sha256sum Orbit-windows-amd64.exe orbit-linux-arm64 Orbit-LubanCat-arm64.tar.gz > SHA256SUMS

@@ -39,6 +39,26 @@ jobs:
       - name: Test shared state under the race detector
         if: runner.os == 'Linux'
         run: go test -race -count=1 -run '^Test(Static|ProcSocketSelection|FleetNode|StateStream)' .
+      - name: Test Windows native client
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo fmt --manifest-path native/Cargo.toml --check
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked --manifest-path native/Cargo.toml --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --manifest-path native/Cargo.toml --release
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item native/target/release/orbit-desktop.exe native/Orbit-Desktop.exe
+          go test -tags orbit_native -run 'Desktop' .
+      - name: Stage native client for single-file packaging
+        if: runner.os == 'Windows' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted))
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-native
+          if-no-files-found: error
+          retention-days: 2
+          path: native/Orbit-Desktop.exe
       - name: Check embedded JavaScript
         if: runner.os == 'Linux'
         run: find web -type f -name '*.js' -print0 | xargs -0 -n1 node --check
@@ -83,6 +103,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-native
+          path: native
       - name: Build Windows AMD64 and Linux ARM64
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -91,7 +115,7 @@ jobs:
         run: |
           set -euo pipefail
           flags="-s -w -X main.buildVersion=$VERSION"
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$flags" -o Orbit-windows-amd64.exe .
+          GOOS=windows GOARCH=amd64 go build -tags orbit_native -trimpath -ldflags "$flags" -o Orbit-windows-amd64.exe .
           GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$flags" -o orbit-linux-arm64 .
           python3 -B deploy/lubancat/pack.py
           sha256sum Orbit-windows-amd64.exe orbit-linux-arm64 Orbit-LubanCat-arm64.tar.gz > SHA256SUMS
