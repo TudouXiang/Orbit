@@ -343,6 +343,9 @@ func (s *Server) updatePlugins(change any) (string, error) {
 		return "", errors.New("无法保存插件设置，请检查配置目录权限")
 	}
 	p.publish(next)
+	if id == "smartclash" {
+		s.configureSmartClash(p.enabled(id))
+	}
 	for _, c := range h.items {
 		if c.Kind == id {
 			delete(h.reads, c.ID)

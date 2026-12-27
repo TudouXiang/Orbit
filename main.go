@@ -24,6 +24,7 @@ var assets embed.FS
 var buildVersion = "dev"
 
 type Server struct {
+	smart         smartModule
 	updateStop    context.CancelFunc
 	updatePending atomic.Bool
 	previewStates snapshotCache
@@ -99,6 +100,8 @@ func main() {
 	defer app.views.close()
 	defer app.processes.Close()
 	app.startApps()
+	app.configureSmartClash(app.hub.pluginEnabled("smartclash"))
+	defer app.configureSmartClash(false)
 	stopHealth := app.startHealth()
 	defer stopHealth()
 	stopJobs := app.startJobs()

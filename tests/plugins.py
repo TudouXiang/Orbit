@@ -41,14 +41,14 @@ def test(browser, base, auth, config, tools):
     assert not p.evaluate("performance.getEntriesByType('resource').some(x=>x.name.includes('/plugins.js'))")
     p.click('nav [href="#integrations"]')
     p.click('#desk-bar [href="#plugins"]')
-    expect(p.locator('.pl-row')).to_have_count(10)
+    expect(p.locator('.pl-row')).to_have_count(11)
     for width in (1350,990,781,640,420,360,320):
         p.set_viewport_size(dict(width=width,height=900))
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
         if width in (1350,360) and os.getenv('BB_THREAD_STORAGE'):
             p.screenshot(path=Path(os.environ['BB_THREAD_STORAGE'])/f'plugins-{width}.png')
     p.click('[data-scope=all]')
-    expect(p.locator('.pl-row')).to_have_count(28)
+    expect(p.locator('.pl-row')).to_have_count(29)
     p.click('[data-plugin=ntfy] [role=switch]')
     p.click('dialog [type=submit]')
     p.click('[data-scope=off]')

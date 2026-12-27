@@ -64,6 +64,7 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](deploy/lubancat/
 - [本机工具与启停](TOOLS_RUNTIME.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](LOCAL_BINDINGS.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](deploy/healthchecks/README.md) 和 [Ollama](deploy/ollama/README.md)。
 - [工具集成与故障诊断](INTEGRATIONS.md) 包含工具接入说明、服务监测、依赖、自愈、处理笔记和 AI 分析。按 Ctrl+K 输入「接入 Forgejo」或「6767 打不开」，也可从服务行的「…」发起诊断。
 - [Mihomo 控制台](MIHOMO.md) 支持在工作台查看实时流量、选择节点、管理连接和订阅，并核对和修改核心运行参数。
+- [智能分流 SmartClash](SMARTCLASH.md) 支持合并多份订阅、混合地区组和按站点回退。可先离线预演，代理默认关闭。
 - [网络质量](NETCENTER.md) 显示网卡吞吐、业务可用性、Mihomo 线路排行和 Tailscale 连接路径。外部检测与切换默认关闭。
 - [设备控制](fleet.md) 支持局域网唤醒、定时唤醒、就绪检查、配对 Windows 主机和独立手机入口。需要可用的常在线控制端，默认不开放远程监听。
 - [自动化](JOBS.md) 管理定时任务、配置快照、差异预览和恢复保护。定时任务与监测需要 Orbit 保持运行。

@@ -168,7 +168,7 @@ const mihomoDesk = (() => {
       root.innerHTML = `<div class="mh-lead">
     <div class="mh-brand">${mark}<div><h2><span id="mh-dot"></span><span id="mh-title">正在连接</span></h2>
      <button type="button" data-mh="setup">${meta.port === -1 ? 'Clash Verge · 本机管道' : '127.0.0.1 · ' + meta.port}${icon('settings', 14)}</button></div></div>
-     <div class="mh-tools"><div class="mh-modes" role="group" aria-label="代理模式">${Object.entries(
+     <div class="mh-tools"><a class="lab-button" href="#smartclash">智能分流</a><div class="mh-modes" role="group" aria-label="代理模式">${Object.entries(
        modes,
      )
        .map(

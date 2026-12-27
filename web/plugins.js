@@ -167,7 +167,7 @@ const pluginDesk = (() => {
                     ? '自定义'
                     : '未连接'
         const next = t.native
-          ? button('network', '打开控制台', 'clashCore')
+          ? button('network', '打开控制台', t.id === 'smartclash' ? 'bolt' : 'clashCore')
           : local && ports.length === 1
             ? power(local, t.enabled)
             : ports.length
@@ -221,7 +221,7 @@ const pluginDesk = (() => {
     }
     const t = panel.plugins.find((t) => t.id === b.closest('[data-plugin]')?.dataset.plugin)
     if (!t) return
-    if (kind === 'network') location.hash = 'mihomo'
+    if (kind === 'network') location.hash = t.id
     if (kind === 'link') return goConnect(t)
     if (kind === 'register') return register(t)
     if (kind === 'details') return details(t)
@@ -249,7 +249,7 @@ const pluginDesk = (() => {
     if (!t.enabled) return
     modal.close()
     if (t.native) {
-      location.hash = 'mihomo'
+      location.hash = t.id
       return
     }
     const c = connections.find((c) => c.kind === t.id)

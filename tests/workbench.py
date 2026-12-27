@@ -11,6 +11,7 @@ TABS = {
     'plugins': '.pl-row',
     'network': '.nc-live',
     'mihomo': '.mh-console',
+    'smartclash': '.sc-app',
     'devices': '.fleet-heading',
     'diagnosis': '.diag-history',
     'automation': '.jb-heading',
