@@ -168,7 +168,13 @@ func TestToolRuntimeDiscovery(t *testing.T) {
 	if err := os.Chmod(target, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if got := findInstalledTool(root, spec); got != target {
+	// Windows runners can spell TEMP as a short or differently cased
+	// path. Compare to the same canonical absolute path the runtime stores.
+	resolved, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := findInstalledTool(root, spec); got != resolved {
 		t.Fatal("did not discover absolute PATH entry", got)
 	}
 	t.Setenv("PATH", ".")
@@ -208,7 +214,11 @@ func TestToolRuntimeBundledRestic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if env, err := managedToolEnv(p); err != nil || !slices.Contains(env, "BACKREST_RESTIC_COMMAND="+restic) {
+	resolved, err := filepath.EvalSymlinks(restic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env, err := managedToolEnv(p); err != nil || !slices.Contains(env, "BACKREST_RESTIC_COMMAND="+resolved) {
 		t.Fatal("companion not bound", err)
 	}
 	if err := os.WriteFile(restic, []byte("new executable"), 0700); err != nil {

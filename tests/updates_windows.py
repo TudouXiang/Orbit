@@ -111,6 +111,7 @@ def test(old, new):
                 p.on('pageerror', lambda e: errors.append(str(e)))
                 p.route('**/*', guard)
                 p.goto(base)
+                p.wait_for_selector(".hostname")
                 p.click('.tools [data-do=settings]')
                 p.click('[data-pref-tab=account]')
                 p.click('[data-pref=updates]')
