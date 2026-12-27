@@ -10,6 +10,7 @@ TABS = {
     'integrations': '.app-line',
     'plugins': '.pl-row',
     'network': '.nc-live',
+    'mihomo': '.mh-console',
     'devices': '.fleet-heading',
     'diagnosis': '.diag-history',
     'automation': '.jb-heading',

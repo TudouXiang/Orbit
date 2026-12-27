@@ -167,7 +167,7 @@ const pluginDesk = (() => {
                     ? '自定义'
                     : '未连接'
         const next = t.native
-          ? button('network', '线路', 'globe')
+          ? button('network', '打开控制台', 'clashCore')
           : local && ports.length === 1
             ? power(local, t.enabled)
             : ports.length
@@ -221,7 +221,7 @@ const pluginDesk = (() => {
     }
     const t = panel.plugins.find((t) => t.id === b.closest('[data-plugin]')?.dataset.plugin)
     if (!t) return
-    if (kind === 'network') location.hash = 'network'
+    if (kind === 'network') location.hash = 'mihomo'
     if (kind === 'link') return goConnect(t)
     if (kind === 'register') return register(t)
     if (kind === 'details') return details(t)
@@ -249,7 +249,7 @@ const pluginDesk = (() => {
     if (!t.enabled) return
     modal.close()
     if (t.native) {
-      location.hash = 'network'
+      location.hash = 'mihomo'
       return
     }
     const c = connections.find((c) => c.kind === t.id)
@@ -404,7 +404,7 @@ const pluginDesk = (() => {
       <div class="lab-foot">
         ${t.enabled ? `<button type="button" data-do="settings" data-preference="${esc(t.id)}" class="soft">${icon('settings', 16)} 插件设置</button>` : ''}
         ${t.enabled && rt?.mode === 'ready' ? button('register', '添加本机实例', 'plus') : ''}
-        ${t.enabled ? button('link', t.native ? '网络质量' : '接入已有服务', 'link', 'primary') : ''}
+        ${t.enabled ? button('link', t.native ? '打开控制台' : '接入已有服务', 'link', 'primary') : ''}
         ${
           t.package
             ? button('upgrade', '升级', 'refresh') +

@@ -486,7 +486,7 @@ const preferences = (() => {
               ),
             )
             .join('') +
-          `<div class="pf-save">${t.native ? button('network', '网络质量设置') : button('connect', '接入已有服务')}${!t.native ? button('manage', ports.length ? '管理实例' : '插件管理') : ''}</div>`,
+          `<div class="pf-save">${t.native ? button('network', '打开 Mihomo 控制台') : button('connect', '接入已有服务')}${!t.native ? button('manage', ports.length ? '管理实例' : '插件管理') : ''}</div>`,
       )
     }
     function localURL(svc) {
@@ -627,7 +627,7 @@ const preferences = (() => {
           return go({ id: b.dataset.id, edit: true })
         case 'network':
           modal.close()
-          location.hash = 'network'
+          location.hash = 'mihomo'
           return
         case 'restrict':
           if (b.dataset.sure !== '1') {

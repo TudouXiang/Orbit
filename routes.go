@@ -95,6 +95,8 @@ func (s *Server) handler() http.Handler {
 			s.pluginsAPI(w, r)
 		case r.URL.Path == "/api/apps" || strings.HasPrefix(r.URL.Path, "/api/apps/"):
 			s.appsAPI(w, r)
+		case r.URL.Path == "/api/mihomo" || strings.HasPrefix(r.URL.Path, "/api/mihomo/"):
+			s.mihomoAPI(w, r)
 		case (r.Method == "GET" || r.Method == "POST") && (r.URL.Path == "/api/network" || strings.HasPrefix(r.URL.Path, "/api/network/")):
 			s.networkAPI(w, r)
 		case (r.Method == "GET" || r.Method == "POST") && (r.URL.Path == "/api/fleet" || strings.HasPrefix(r.URL.Path, "/api/fleet/")):

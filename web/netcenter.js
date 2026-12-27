@@ -358,7 +358,7 @@ const netcenter = (() => {
     }
     const group = activeGroup()
     const rule = model.rule
-    const header = `<div class="nc-top"><h2>Mihomo 线路</h2>
+    const header = `<div class="nc-top"><h2>Mihomo 线路</h2><a href="#mihomo" class="lab-button soft">打开控制台 →</a>
       ${model.connected ? button('groups', groups ? '刷新节点' : '读取节点', 'refresh') : ''}
       ${button('connect', model.connected ? '控制器设置' : '连接控制器', model.connected ? 'settings' : 'link', 'soft')}
     </div>`

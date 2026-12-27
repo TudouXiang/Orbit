@@ -54,17 +54,36 @@ var netControllerHTTP = &http.Transport{
 // Controller address is never an arbitrary URL. An HTTP redirect must not
 // send the bearer secret to a different local application or the Internet.
 func (c netController) request(ctx context.Context, endpoint string, body, result any) error {
+	method := http.MethodGet
+	if body != nil {
+		method = http.MethodPut
+	}
+	return c.mihomoRequest(ctx, method, endpoint, body, result)
+}
+
+// Only typed adapters choose a method and relative controller route. Never
+// proxy a browser-supplied URL or forward the Secret to redirects.
+func (c netController) mihomoRequest(ctx context.Context, method, endpoint string, body, result any) error {
 	if !validPort(c.Port) && (c.Port != vergeController || c.Secret != "") {
 		return errors.New("请先连接本机 Mihomo 控制器")
 	}
-	method := http.MethodGet
+	if !strings.HasPrefix(endpoint, "/") || strings.HasPrefix(endpoint, "//") || strings.ContainsAny(endpoint, "#\\\r\n") {
+		return errors.New("控制器路径无效")
+	}
 	var reader io.Reader
 	if body != nil {
-		method = http.MethodPut
-		data, _ := json.Marshal(body)
+		data, err := json.Marshal(body)
+		if err != nil {
+			return errors.New("无法编码控制器参数")
+		}
 		reader = bytes.NewReader(data)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	timeout := 6 * time.Second
+	// Refreshing a provider may itself need to download a remote list.
+	if method == http.MethodPut && strings.HasPrefix(endpoint, "/providers/") {
+		timeout = 30 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	base := "http://127.0.0.1:" + strconv.Itoa(c.Port)
 	roundTrip := netControllerHTTP.RoundTrip
@@ -184,11 +203,7 @@ func (c netController) selectNode(ctx context.Context, group, previous, node str
 // Deliberately never call /group/.../delay. That endpoint resets manual
 // selections on automatic groups. Four independent leaf checks at most.
 func (c netController) measure(ctx context.Context, group string, t netTarget, nodes []string) []netResult {
-	expected := "200-299"
-	if t.Auth {
-		expected += "/401"
-	}
-	query := url.Values{"timeout": {"4500"}, "url": {t.URL}, "expected": {expected}}.Encode()
+	query := mihomoDelayQuery(t)
 	rows := make([]netResult, len(nodes))
 	limit := make(chan struct{}, 4)
 	var wg sync.WaitGroup

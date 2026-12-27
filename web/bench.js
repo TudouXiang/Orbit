@@ -4,6 +4,7 @@ const bench = (() => {
     integrations: '工具集成',
     plugins: '插件管理',
     network: '网络质量',
+    mihomo: 'Mihomo',
     devices: '设备控制',
     diagnosis: '故障诊断',
     automation: '自动化',
@@ -12,6 +13,7 @@ const bench = (() => {
     integrations: 'integrations',
     plugins: 'settings',
     network: 'globe',
+    mihomo: 'clashCore',
     devices: 'monitor',
     diagnosis: 'alert',
     automation: 'bolt',
@@ -19,7 +21,8 @@ const bench = (() => {
   const tags = {
     integrations: 'ntfy Gatus Syncthing Backrest 服务 工具 连接',
     plugins: '扩展 插件 启停 本机安装 模块',
-    network: 'Mihomo 网速 延迟 节点 代理',
+    network: '网速 延迟 网络质量 自动切换',
+    mihomo: 'Mihomo Clash MetaCubeXD 代理 节点 规则 连接 订阅 Tun 控制器 参数',
     devices: '远程 唤醒 WOL 定时 电脑',
     diagnosis: '日志 事件 故障 自愈 知识库 AI',
     automation: '任务 调度 备份 快照',
@@ -29,6 +32,7 @@ const bench = (() => {
     integrations: () => integrations,
     plugins: () => pluginDesk,
     network: () => netcenter,
+    mihomo: () => mihomoDesk,
     devices: () => fleet,
     diagnosis: () => health,
     automation: () => jobs,
@@ -92,6 +96,12 @@ const bench = (() => {
           '</a>',
       )
       .join('')
+    const current = bar.querySelector('[aria-current]')
+    if (current && bar.scrollWidth > bar.clientWidth) {
+      const r = current.getBoundingClientRect(), bounds = bar.getBoundingClientRect()
+      if (r.right > bounds.right || r.left < bounds.left)
+        bar.scrollLeft += r.left - bounds.left - (bounds.width - r.width) / 2
+    }
   }
   function render(k) {
     if (!has(k) || k !== selected || target.hasChildNodes()) return

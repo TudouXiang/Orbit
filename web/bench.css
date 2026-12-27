@@ -95,7 +95,7 @@ nav a {
     position: static;
   }
   #desk-bar {
-    gap: 0;
+    gap: 15px;
     justify-content: space-between;
     margin-bottom: 12px;
   }

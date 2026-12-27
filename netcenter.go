@@ -24,6 +24,7 @@ type netData struct {
 }
 
 type networkCenter struct {
+	mihomo         *mihomoCache
 	pluginHub      *appHub
 	mu             sync.RWMutex
 	op             sync.Mutex
@@ -135,6 +136,11 @@ func (n *networkCenter) save(next netData) error {
 	n.warning = ""
 	if n.pluginHub != nil && n.data.Controller.Port != next.Controller.Port {
 		n.pluginHub.pluginPanel.invalidate()
+	}
+	if n.data.Controller != next.Controller {
+		n.mihomo = nil
+	} else if n.mihomo != nil {
+		n.mihomo.groups.invalidate()
 	}
 	n.data = next
 	return nil
