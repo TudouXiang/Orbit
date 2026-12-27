@@ -6,7 +6,7 @@ Orbit 是一套本地 Web 面板，应用和前端资源编译进同一个程序
 
 主程序和桌面客户端在本仓库。内置插件在 [Orbit-Plugins](https://github.com/TudouXiang/Orbit-Plugins)，智能分流内核和独立应用在 [SmartClash](https://github.com/TudouXiang/SmartClash)。发行版仍是单文件，无需单独安装这些源码。
 
-从源码构建需要 Git、Python 3.9 及以上和 Go 1.26.1。以有权读取两个私有仓库的账号登录 Git 后，在仓库根目录运行以下命令。
+从源码构建需要 Git、Python 3.9 及以上和 Go 1.26.1。三个仓库均可公开读取，在仓库根目录运行以下命令。
 
 ```sh
 python -B scripts/sync_sources.py

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the exact private plugin and SmartClash revisions used by Orbit."""
+"""Assemble the exact plugin and SmartClash revisions used by Orbit."""
 import argparse
 import hashlib
 import io
@@ -14,10 +14,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / 'scripts/sources.lock.json'
 REPOS = {'plugins': 'Orbit-Plugins', 'smartclash': 'SmartClash'}
-# This pre-split commit is already part of Orbit. It can supply the initial
-# build in offline CI only while every output matches the independent pins.
-BASE = '6940fcd9cc0b22ff64536a5fd9f6c4fffc7af33f'
-
 MARKER = '# Pinned build inputs from Orbit-Plugins and SmartClash (scripts/sync_sources.py)'
 END = '# End pinned build inputs'
 
@@ -34,8 +30,6 @@ def fetch(folder, name, rev):
 
 
 def archive(folder, rev, *prefixes):
-    if not re.fullmatch('[a-f0-9]{40}', rev):
-        raise ValueError('Invalid revision')
     raw = git(folder, 'archive', '--format=tar', rev, '--', *prefixes)
     files = {}
     with tarfile.open(fileobj=io.BytesIO(raw)) as src:
@@ -145,41 +139,37 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in REPOS:
         p.add_argument('--' + key, type=Path, help='Local Git checkout containing the pinned commit')
-    p.add_argument('--from-history', action='store_true', help='Verify and use the exact pre-split snapshot')
     p.add_argument('--check', action='store_true', help='Verify the current output files without writing')
     p.add_argument('--update-lock', action='store_true', help='Pin both local HEADs and install their committed sources')
     p.add_argument('--if-needed', action='store_true', help='Reuse the installed sources if every digest still matches')
     args = p.parse_args()
     lock = json.loads(LOCK.read_text('utf-8'))
     if args.if_needed:
-        if args.update_lock or args.check or args.from_history or args.plugins or args.smartclash:
+        if args.update_lock or args.check or args.plugins or args.smartclash:
             p.error('--if-needed cannot be combined with other options')
         if local_match(lock['files']):
             print('Verified installed source hashes.')
             return
     if args.update_lock:
-        if args.check or args.from_history or not (args.plugins and args.smartclash):
-            p.error('--update-lock requires --plugins and --smartclash, without --check or --from-history')
+        if args.check or not (args.plugins and args.smartclash):
+            p.error('--update-lock requires --plugins and --smartclash, without --check')
         for key in REPOS:
             lock[key] = git(getattr(args, key), 'rev-parse', '--verify', 'HEAD').decode().strip()
-    if args.from_history and (args.plugins or args.smartclash):
-        p.error('Choose either history or the source checkouts')
-    if args.from_history:
-        files = archive(ROOT, BASE, *lock['files'])
-    else:
-        files = {}
-        with tempfile.TemporaryDirectory(prefix='orbit-sources-') as tmp:
-            for key in REPOS:
-                folder = getattr(args, key)
-                rev = lock[key]
-                if folder is None:
-                    folder = Path(tmp) / key
-                    folder.mkdir()
-                    fetch(folder, key, rev)
-                source = project(key, folder, rev)
-                if files.keys() & source.keys():
-                    raise ValueError('Overlapping plugin and SmartClash files')
-                files.update(source)
+    files = {}
+    with tempfile.TemporaryDirectory(prefix='orbit-sources-') as tmp:
+        for key in REPOS:
+            folder = getattr(args, key)
+            rev = lock[key]
+            if not re.fullmatch('[a-f0-9]{40}', rev):
+                raise ValueError('Invalid revision')
+            if folder is None:
+                folder = Path(tmp) / key
+                folder.mkdir()
+                fetch(folder, key, rev)
+            source = project(key, folder, rev)
+            if files.keys() & source.keys():
+                raise ValueError('Overlapping plugin and SmartClash files')
+            files.update(source)
     if args.update_lock:
         lock['files'] = {k: digest(files[k]) for k in sorted(files)}
         ignore = updated_ignore(files)

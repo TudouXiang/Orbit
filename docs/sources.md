@@ -4,7 +4,7 @@
 
 ## 首次构建与更新
 
-安装 Git、Python 3.9 及以上和 go.mod 指定的 Go。以下命令在 Orbit 根目录执行。Linux 可以用 `python3`。默认通过 Git 已有的身份读取两个私有仓库，按 [锁定文件](../scripts/sources.lock.json) 的完整提交号取回源码，逐文件验证 SHA-256。切换分支或更新 Orbit 后，也请先运行同步。
+安装 Git、Python 3.9 及以上和 go.mod 指定的 Go。以下命令在 Orbit 根目录执行。Linux 可以用 `python3`。默认通过 HTTPS 读取两个公开仓库，按 [锁定文件](../scripts/sources.lock.json) 的完整提交号取回源码，逐文件验证 SHA-256。切换分支或更新 Orbit 后，也请先运行同步。
 
 ```sh
 python -B scripts/sync_sources.py
@@ -38,6 +38,6 @@ go vet ./...
 
 ## 离线构建与持续集成
 
-首版分仓时，原提交 `6940fcd` 的所有构建输入与锁定的两个版本逐字节一致。完整克隆可执行 `python -B scripts/sync_sources.py --from-history` 直接使用该快照。该模式仍会核对所有摘要。浅克隆缺少此提交时，使用默认同步或指定本地仓库。
+离线时使用上面的两个本地仓库路径，确保本地包含锁定的提交和需要的 Go、Rust 依赖。原生构建脚本使用 `--if-needed` 校验已安装的源码，全部匹配时直接复用。
 
-当前 GitHub Actions 无需额外凭据即可从该历史快照构建。首次升级使源码内容变化前，应为 Orbit 配置仅可读取这两个源仓库内容的 Actions 密钥 `ORBIT_SOURCES_READ_TOKEN`。主分支和标签可用它拉取锁定版本。其他分支与拉取请求不接触该密钥，使用历史快照。若锁定内容已变化，快照校验会失败，需为这些工作流准备新版可信构建输入。
+GitHub Actions 与本地默认构建使用相同的同步命令。无须配置跨仓库令牌。任一仓库无法读取或文件摘要不匹配时，构建会停止。

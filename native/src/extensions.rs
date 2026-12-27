@@ -803,7 +803,16 @@ fn members(ui: &mut Ui, data: &V, group: &V, table: &NodeTable, query: &str) -> 
                     .corner_radius(7);
                 if actions
                     .add_enabled(core && !testing, button)
-                    .on_hover_text("单独测速")
+                    .on_hover_ui(|ui| {
+                        if let Some(ms) = sample["median"].as_i64() {
+                            ui.label(format!(
+                                "中位数 {ms} ms · 成功 {}/{}",
+                                num(&sample["success"]),
+                                num(&sample["samples"])
+                            ));
+                        }
+                        ui.label("单独测速");
+                    })
                     .clicked()
                 {
                     intent = Some(Intent::Post(
@@ -826,7 +835,10 @@ fn delay_label(sample: &V, avoid: bool, now: i64, ttl: i64, limit: i64) -> (Stri
     } else if now.saturating_sub(at) > ttl {
         ("待复测".into(), MUTED)
     } else if num(&sample["fails"]) > 0 || delay <= 0 {
-        ("超时".into(), AMBER)
+        (
+            sample["failure"].as_str().unwrap_or("测速失败").to_owned(),
+            AMBER,
+        )
     } else {
         (
             format!("{delay} ms"),

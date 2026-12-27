@@ -110,6 +110,8 @@ test-results/
 /smartclash/runner/bridge.go
 /smartclash/runner/child_linux.go
 /smartclash/runner/child_windows.go
+/smartclash/runner/delay.go
+/smartclash/runner/delay_test.go
 /smartclash/runner/runner.go
 /smartclash/runner/runner_test.go
 /smartclash/service.go
