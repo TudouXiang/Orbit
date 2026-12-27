@@ -1,0 +1,1020 @@
+/* A single strip previews the entire page. Its transparent backdrop keeps
+   table density, navigation and the artwork visible during selection. */
+html.wardrobe-open {
+  overflow: hidden;
+}
+html.wardrobe-open dialog:has(#wardrobe) {
+  position: fixed;
+  inset: auto 0 clamp(10px, 3dvh, 32px);
+  margin: 0 auto;
+  width: min(780px, calc(100% - 24px));
+  border-radius: 21px;
+  border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+  box-shadow:
+    0 15px 64px #04081352,
+    0 2px 8px #0306171f,
+    inset 0 1px #fff2;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+}
+html.wardrobe-open dialog:has(#wardrobe)::backdrop {
+  background: linear-gradient(transparent 55%, #04071426);
+  backdrop-filter: none;
+}
+dialog:has(#wardrobe) form {
+  padding: 16px 22px 19px;
+}
+dialog:has(#wardrobe) .dialogTitle {
+  font-size: 17px;
+  margin-bottom: 11px;
+}
+.wardrobe-strip {
+  display: flex;
+  gap: 12px;
+}
+.wardrobe-strip button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 8px;
+}
+.wardrobe-strip button:is(:hover, [aria-checked='true']) {
+  color: var(--fg);
+}
+.wardrobe-strip [aria-checked='true'] {
+  font-weight: 600;
+}
+.wardrobe-strip canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  transition: transform 0.2s;
+}
+[data-sky='blue'] [data-outfit='original'] canvas {
+  filter: hue-rotate(-47deg) saturate(0.85);
+}
+[data-sky='rose'] [data-outfit='original'] canvas {
+  filter: hue-rotate(33deg) saturate(0.89);
+}
+.wardrobe-strip [aria-checked='true'] canvas {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+.wardrobe-strip [aria-checked='true'] span:before {
+  content: '✓';
+  margin-right: 4px;
+  color: var(--violet);
+}
+[data-motion='full'] .wardrobe-strip button:hover canvas {
+  transform: translateY(-2px);
+}
+.wardrobe-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.wardrobe-foot small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.wardrobe-foot .primary {
+  margin-left: auto;
+  height: 35px;
+  min-width: 80px;
+}
+.wardrobe-lights {
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--input);
+  padding: 3px;
+}
+.wardrobe-lights button {
+  white-space: nowrap;
+  height: 29px;
+  font-size: 12px;
+  padding: 0 12px;
+  color: var(--dim);
+  border-radius: 7px;
+}
+.wardrobe-lights [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--violet);
+}
+.wardrobe-lights button:disabled {
+  opacity: 0.52;
+  pointer-events: none;
+}
+@media (max-width: 680px) {
+  .wardrobe-foot small {
+    display: none;
+  }
+  .wardrobe-foot {
+    gap: 4px;
+  }
+  .wardrobe-foot .primary {
+    min-width: 65px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .wardrobe-lights button {
+    padding: 0 9px;
+  }
+  dialog:has(#wardrobe) form {
+    padding: 9px 13px 13px;
+  }
+  .wardrobe-strip {
+    gap: 8px;
+  }
+  .wardrobe-strip button {
+    font-size: 12px;
+  }
+  .wardrobe-strip [aria-checked='true'] span:before {
+    display: none;
+  }
+  .wardrobe-strip canvas {
+    aspect-ratio: 1.4;
+    object-fit: cover;
+  }
+}
+@media (max-width: 380px) {
+  .wardrobe-lights button {
+    padding-inline: 6px;
+  }
+  .wardrobe-strip canvas {
+    aspect-ratio: 0.96;
+  }
+}
+
+/* Leave Orbit's original styles untouched when data-wardrobe is absent. */
+html[data-wardrobe] {
+  color-scheme: dark;
+  --panel: color-mix(in srgb, var(--bg) 86%, var(--sub));
+  --input: color-mix(in srgb, var(--bg) 91%, var(--fg));
+  --fg: #f0f3f7;
+  --sub: #c6c9d5;
+  --dim: #a5abbc;
+  --line: color-mix(in srgb, var(--fg) 12%, transparent);
+  --halo: color-mix(in srgb, var(--violet) 24%, transparent);
+  --tint: color-mix(in srgb, var(--violet) 10%, transparent);
+  --flare: var(--violet);
+  --green: #6ee2b5;
+  --button-fg: #fff;
+  --rim: inset 0 1px 1px #ffffff22, 0 1px 5px #01051915;
+  --frost: color-mix(in srgb, var(--panel) 72%, transparent);
+  --glass-handle: linear-gradient(155deg, #ffffff24, #ffffff0a), var(--tint);
+  --edge: 11px;
+}
+html[data-wardrobe='ink'] {
+  --bg: #172326;
+  --fg: #e9eee7;
+  --dim: #a5b9b9;
+  --sub: #d1dad4;
+  --violet: #f59e88;
+  --button: #b64b3a;
+  --edge: 5px;
+}
+html[data-wardrobe='coast'] {
+  --bg: #101d31;
+  --dim: #a8bdd1;
+  --sub: #d2dfed;
+  --violet: #7cdbf6;
+  --button: #11678d;
+  --edge: 20px;
+}
+html[data-wardrobe='pine'] {
+  --bg: #102021;
+  --panel: #1b3131;
+  --dim: #9eb6b2;
+  --sub: #bfceca;
+  --fg: #f0f3eb;
+  --violet: #edca93;
+  --button: #e8be80;
+  --button-fg: #2c241e;
+  --green: #7cdeae;
+  --edge: 9px;
+}
+html[data-wardrobe='metro'] {
+  --bg: #131429;
+  --panel: #20203c;
+  --violet: #c3adff;
+  --button: #7150d8;
+  --dim: #b5b5d1;
+  --sub: #d3d2e8;
+  --edge: 8px;
+}
+html[data-wardrobe='space'] {
+  --bg: #111419;
+  --panel: #1e232b;
+  --dim: #9faab7;
+  --sub: #c4ccd5;
+  --violet: #ffbe84;
+  --button: #ffbf8e;
+  --button-fg: #302115;
+  --edge: 6px;
+}
+html[data-wardrobe='space'][data-wardrobe-light='night'] {
+  --bg: #09101d;
+  --panel: #152033;
+  --violet: #93d2ff;
+  --button: #91d1ff;
+  --button-fg: #111f33;
+}
+html[data-wardrobe='pine'][data-wardrobe-light='night'] {
+  --bg: #0a191b;
+  --violet: #9addc1;
+  --button: #88d2b0;
+}
+html[data-wardrobe='metro'][data-wardrobe-light='night'] {
+  --bg: #0c1022;
+  --violet: #b1caff;
+  --button: #4860bc;
+}
+html[data-wardrobe-surface='light'] {
+  color-scheme: light;
+  --fg: #273632;
+  --sub: #3e534e;
+  --dim: #596c66;
+  --bg: #f8f6ef;
+  --violet: #a34331;
+  --panel: #fffdf7;
+  --input: #f1eee6;
+  --button: #a34331;
+  --green: #177554;
+  --line: color-mix(in srgb, var(--fg) 16%, transparent);
+  --rim: inset 0 1px 2px #fffc, 0 2px 6px #2637420b;
+  --glass-handle: var(--panel);
+  --frost: color-mix(in srgb, var(--panel) 78%, transparent);
+}
+html[data-wardrobe='coast'][data-wardrobe-light='day'] {
+  --bg: #f5fafb;
+  --fg: #163548;
+  --panel: #fff;
+  --input: #e9f1f6;
+  --sub: #3b596e;
+  --dim: #546f80;
+  --violet: #006a8f;
+  --button: #056a8b;
+}
+
+[data-wardrobe] #silk {
+  opacity: 0.044;
+}
+[data-wardrobe] .hero:not(.immersive) {
+  background: var(--bg);
+  --shade: linear-gradient(
+    90deg,
+    var(--bg) 5%,
+    color-mix(in srgb, var(--bg) 91%, transparent) 23%,
+    transparent 63%
+  );
+}
+.wardrobe-art {
+  position: absolute;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 73% 50%;
+}
+.immersive .wardrobe-art {
+  display: none;
+}
+html[data-wardrobe] .hero:not(.immersive) #dusk {
+  mix-blend-mode: screen;
+  filter: none;
+}
+[data-wardrobe] .hero:not(.immersive):before {
+  background:
+    var(--shade), linear-gradient(var(--bg) 0%, transparent 31%, transparent 81%, var(--bg) 100%);
+}
+[data-wardrobe] .hero:not(.immersive):after {
+  background: none;
+}
+html[data-wardrobe] .avatar canvas {
+  filter: none;
+  image-rendering: auto;
+}
+html[data-wardrobe]
+  :is(
+    .meta,
+    .measure,
+    .card .local,
+    footer,
+    .card .state,
+    .unit .state,
+    .extra,
+    .row button,
+    .row a,
+    .dialogTitle button,
+    .dialogActions button:first-child,
+    form label,
+    .tools,
+    .mini,
+    .more,
+    .ts
+  ) {
+  color: var(--sub);
+  text-shadow: none;
+}
+html[data-wardrobe]
+  :is(.columns, .model-info, nav a:not(.selected), .identity small, .monitor-only, .local small, kbd),
+html[data-wardrobe] .search #query::placeholder,
+html[data-wardrobe] input::placeholder {
+  color: var(--dim);
+}
+html[data-wardrobe] #machine .meta span {
+  text-shadow: none;
+}
+html[data-wardrobe] #launch-work svg {
+  color: var(--violet);
+}
+html[data-wardrobe]
+  :is(
+    nav a.selected,
+    .columns button.sorted,
+    .columns button:hover,
+    #views button:hover,
+    .choices button:hover,
+    .tools button:hover,
+    .row :is(a, button):hover,
+    .mini:hover,
+    .more:hover,
+    .card .local:hover,
+    .dialogTitle button:hover,
+    #menu button:hover
+  ) {
+  color: var(--fg);
+}
+html[data-wardrobe]
+  :is(
+    .ts.on,
+    .route-link,
+    .on .route-link,
+    .visit,
+    .pinned,
+    .row .soft,
+    .work-links a,
+    .external-route,
+    #probe-status,
+    .inspectorActions a:not(.primary),
+    #views button.active,
+    .choices button[aria-pressed='true']
+  ) {
+  color: var(--violet);
+}
+html[data-wardrobe]
+  :is(
+    .operations .manage.start,
+    .unit .running i,
+    .card .running i,
+    .sharing .share-info:not(.warn),
+    .hostname .state.running
+  ) {
+  color: var(--green);
+}
+html[data-wardrobe]
+  :is(
+    .row,
+    .rows,
+    .card,
+    .columns,
+    #scope,
+    kbd,
+    .search,
+    #views,
+    form input,
+    select,
+    #launch-work,
+    .work-links button
+  ) {
+  border-color: var(--line);
+}
+html[data-wardrobe]
+  :is(
+    .card:hover,
+    .card:focus-within,
+    .row :is(a, button):hover,
+    #menu button:hover,
+    .more:hover,
+    .tools button:hover,
+    .dialogTitle button:hover,
+    .choices button:hover
+  ) {
+  background-color: var(--tint);
+}
+html[data-wardrobe] .primary:not(.danger),
+html[data-wardrobe] .ts.on .switch {
+  background: var(--button);
+  color: var(--button-fg);
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    0 2px 6px #03051811;
+}
+html[data-wardrobe] :is(.search, .toolbar .primary, .soft, .ip, #launch-work, #views) {
+  border-radius: var(--edge);
+}
+html[data-wardrobe] :is(.search, #launch-work, #views, #scope-select option) {
+  background: var(--panel);
+  color: var(--sub);
+}
+html[data-wardrobe] .ip {
+  color: var(--fg);
+  background: var(--frost);
+  border: 1px solid var(--line);
+}
+html[data-wardrobe] .ip:hover {
+  background: var(--panel);
+}
+html[data-wardrobe] .switch:not(.warn) {
+  background-color: color-mix(in srgb, var(--fg) 38%, var(--bg));
+}
+html[data-wardrobe] .ts.on .switch:not(.warn) {
+  background-color: var(--button);
+}
+html[data-wardrobe] .on .switch:after {
+  background: var(--button-fg);
+}
+html[data-wardrobe] .split,
+[data-wardrobe] .meta em,
+[data-wardrobe] .bar {
+  background: var(--line);
+}
+html[data-wardrobe] [data-do='trend'] {
+  --accent: var(--violet) !important;
+}
+html[data-wardrobe] [data-metric='memory'] {
+  --accent: color-mix(in srgb, var(--sub) 42%, #3e99e9) !important;
+}
+html[data-wardrobe] [data-metric='disk'] {
+  --accent: var(--green) !important;
+}
+html[data-wardrobe] :is(dialog:not(:has(#wardrobe)), #menu, #toasts > div) {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: 0 16px 52px #0308173a;
+}
+html[data-wardrobe][data-surface='glass'] :is(dialog:not(:has(#wardrobe)), #menu, #toasts > div) {
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
+}
+html[data-wardrobe][data-surface='glass'] :is(.search, #launch-work, #views) {
+  background: var(--frost);
+}
+html[data-wardrobe] :is(.work-links :is(a, button), .share-actions button, #guard-action button) {
+  background: var(--tint);
+  color: var(--violet);
+}
+html[data-wardrobe] :is(.scene-row .soft, .scene-status a, .scene-row button:enabled:hover) {
+  color: var(--violet);
+}
+[data-wardrobe] .choices {
+  background: var(--input);
+}
+[data-wardrobe] .quick-find,
+[data-wardrobe] .quick-count {
+  background: var(--input);
+}
+html[data-wardrobe] #quick-results button[aria-selected='true'] {
+  color: var(--fg);
+}
+html[data-wardrobe] .palette .active canvas {
+  outline-color: var(--violet);
+}
+/* Keep the constellation map and the terminal on their dark palettes. */
+html[data-wardrobe] .atlas {
+  --fg: #fff;
+  --sub: #d9d9f1;
+  --dim: #b0b7ca;
+  --violet: #c5b7ff;
+  --flare: #bbadff;
+  --tint: #b9a4ff21;
+  --bg: #121326;
+  color: var(--fg);
+}
+html[data-wardrobe-surface='light']
+  :is(#error, .form-error, .event.bad > svg, .red, .operations .manage.stop:hover) {
+  color: #aa2c32;
+}
+html[data-wardrobe-surface='light']
+  :is(.unavailable, .share-info.warn, .state.stopping, .state.starting, .state.unknown) {
+  color: #94501c;
+}
+html[data-wardrobe-surface='light'] :is(.trend-tabs, .choices, .quick-find, .quick-count) {
+  background: var(--input);
+}
+html[data-wardrobe-surface='light'] #trend-panel {
+  --muted: var(--dim);
+}
+html[data-wardrobe-surface='light']
+  #trend-panel
+  :is(.trend-head strong, .trend-tabs button, .trend-refresh) {
+  color: var(--sub);
+}
+html[data-wardrobe-surface='light'] .trend-tabs [aria-pressed='true'] {
+  background: var(--panel);
+}
+html[data-wardrobe] .immersive {
+  color: white;
+}
+
+/* Cloud scroll. Wide print margins, ink rules, serif titles and red accents. */
+[data-wardrobe='ink'] :is(.hostname, h1, .brand, nav a) {
+  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
+  font-weight: 700;
+}
+[data-wardrobe='ink'] .brand {
+  font-family: Georgia, serif;
+  letter-spacing: -1.3px;
+}
+[data-wardrobe='ink'] .brand img {
+  filter: grayscale(1);
+}
+[data-wardrobe='ink'] .toolbar {
+  border-bottom: 1px solid var(--sub);
+  margin-bottom: 0;
+}
+[data-wardrobe='ink'] .columns {
+  height: 45px;
+}
+[data-wardrobe='ink'] .card {
+  min-height: 69px;
+}
+[data-wardrobe='ink'] :is(.card, .row) .tile {
+  border-radius: 6px;
+}
+[data-wardrobe='ink'] .hero:not(.immersive):before {
+  background: var(--shade), linear-gradient(var(--bg) 0%, transparent 30%, transparent 75%, var(--bg));
+}
+@media (min-width: 901px) {
+  [data-wardrobe='ink'] .top {
+    justify-content: space-between;
+    gap: 22px;
+  }
+  [data-wardrobe='ink'] .tools {
+    margin-left: 0;
+  }
+  [data-wardrobe='ink'] nav a {
+    letter-spacing: 1.4px;
+    font-size: 16px;
+  }
+  [data-wardrobe='ink'] .hostname {
+    font-size: 44px;
+  }
+  [data-wardrobe='ink'] .hero:not(.immersive) {
+    height: clamp(315px, 24vw, 410px);
+  }
+  [data-wardrobe='ink'] .hero:not(.immersive) .ip {
+    right: auto;
+    bottom: 24px;
+    left: 0;
+    padding: 6px 10px;
+  }
+  [data-wardrobe='ink'] .hero:not(.immersive) #machine {
+    padding-bottom: 56px;
+  }
+}
+
+/* A coastal wayfinder. Move only the header to the rail, preserving the
+   tab order and the existing content, routes and mobile controls. */
+[data-wardrobe='coast'] :is(.card, .row) .tile {
+  border-radius: 50%;
+}
+[data-wardrobe='coast'] .card {
+  min-height: 68px;
+}
+.wardrobe-waypoint {
+  display: none;
+}
+[data-wardrobe='coast'] .hero:not(.immersive):before {
+  background: var(--shade), linear-gradient(var(--bg), transparent 34%, transparent 82%, var(--bg));
+}
+@media (min-width: 1180px) {
+  [data-wardrobe='coast'] body {
+    --rail: clamp(205px, 16vw, 265px);
+    padding-left: var(--rail);
+  }
+  [data-wardrobe='coast'] header {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    overflow: auto;
+  }
+  [data-wardrobe='coast'] .top {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 100%;
+    height: auto;
+    width: 100%;
+    padding: 36px 20px 25px;
+    gap: 58px;
+  }
+  [data-wardrobe='coast'] .brand {
+    justify-content: flex-start;
+    margin-left: 15px;
+    font-size: 29px;
+  }
+  [data-wardrobe='coast'] nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    height: auto;
+  }
+  [data-wardrobe='coast'] .wardrobe-waypoint {
+    display: inline-flex;
+  }
+  [data-wardrobe='coast'] nav a {
+    justify-content: flex-start;
+    height: 46px;
+    padding: 0 16px;
+    gap: 12px;
+    border-radius: 24px;
+  }
+  [data-wardrobe='coast'] nav a:hover {
+    background: var(--tint);
+  }
+  html[data-wardrobe='coast'] nav a.selected {
+    color: var(--violet);
+    background: var(--tint);
+    font-weight: 650;
+  }
+  [data-wardrobe='coast'] nav a.selected:after {
+    width: 6px;
+    height: 6px;
+    right: 19px;
+    bottom: 20px;
+  }
+  [data-wardrobe='coast'] .tools {
+    margin: auto 0 0;
+    justify-content: space-around;
+    gap: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
+  [data-wardrobe='coast'] .tools .split {
+    display: none;
+  }
+  [data-wardrobe='coast'] .tools button {
+    width: 30px;
+    height: 30px;
+  }
+  [data-wardrobe='coast'] .hero:not(.immersive) {
+    margin: 0;
+    height: clamp(265px, 19vw, 342px);
+  }
+  [data-wardrobe='coast'] .hero:not(.immersive) #machine {
+    padding: 0 0 10px;
+  }
+  [data-wardrobe='coast'] .hero:not(.immersive):before {
+    background: var(--shade), linear-gradient(0deg, var(--bg), transparent 24%);
+  }
+  [data-wardrobe='coast'] .hero:not(.immersive) [data-do='cinema'] {
+    top: 26px;
+  }
+  [data-wardrobe='coast'] :is(main, #machine) {
+    width: min(92%, 1260px);
+  }
+}
+
+/* Lodge. On large displays the scene and host readouts stay alongside the
+   service inventory, without consuming any of its vertical space. */
+[data-wardrobe='pine'] .hero:not(.immersive) .wardrobe-art {
+  object-position: 72% 52%;
+}
+@media (min-width: 1240px) {
+  [data-wardrobe='pine'] body {
+    --lodge: clamp(290px, 22vw, 420px);
+    padding-left: var(--lodge);
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--lodge);
+    height: 100dvh;
+    margin: 0;
+    background: #123235;
+    box-shadow: inset -1px 0 var(--line);
+  }
+  [data-wardrobe='pine'][data-wardrobe-light='night'] .hero:not(.immersive) {
+    background: #071920;
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive) .wardrobe-art {
+    top: auto;
+    height: clamp(400px, 64%, 720px);
+    object-position: 75% 47%;
+    mask-image: linear-gradient(transparent, black 14%);
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive):before {
+    background: linear-gradient(
+      #0c2527 0%,
+      #0d292bfa 23%,
+      #10292a88 44%,
+      transparent 63%,
+      transparent 79%,
+      #091c20cd
+    );
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive) #stargaze {
+    inset: 45% 0 0;
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive) [data-do='cinema'] {
+    top: auto;
+    bottom: 26px;
+    right: 24px;
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive) #machine {
+    padding: clamp(24px, 7vh, 75px) 0 16px;
+    width: 80%;
+    justify-content: flex-start;
+  }
+  [data-wardrobe='pine'] .hostname {
+    font-size: 26px;
+    max-width: 100%;
+    gap: 11px;
+  }
+  [data-wardrobe='pine'] .hostname .state {
+    font-size: 12px;
+  }
+  [data-wardrobe='pine'] .meta {
+    font-size: 13px;
+    max-width: 100%;
+    gap: 7px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  [data-wardrobe='pine'] .meta em {
+    display: none;
+  }
+  [data-wardrobe='pine'] .meters {
+    grid-template-columns: 1fr;
+    gap: clamp(11px, 2.2vh, 24px);
+    width: 100%;
+    margin-top: clamp(24px, 5vh, 60px);
+  }
+  html[data-wardrobe='pine'] .ip {
+    bottom: 26px;
+    left: 0;
+    right: auto;
+    max-width: 80%;
+    height: 35px;
+    background: #10292ad1;
+  }
+  [data-wardrobe='pine'] .top,
+  [data-wardrobe='pine'] main {
+    width: min(92%, 1240px);
+  }
+  [data-wardrobe='pine'] .top {
+    gap: clamp(26px, 3.5vw, 58px);
+    height: 85px;
+    border-bottom: 1px solid var(--line);
+  }
+  [data-wardrobe='pine'] nav {
+    gap: clamp(16px, 2vw, 40px);
+  }
+  [data-wardrobe='pine'] nav a.selected:after {
+    bottom: -1px;
+  }
+  [data-wardrobe='pine'] .toolbar {
+    margin-top: 18px;
+  }
+}
+@media (min-width: 1240px) and (max-height: 670px) {
+  [data-wardrobe='pine'] .hero:not(.immersive) #machine {
+    padding-top: 24px;
+  }
+  [data-wardrobe='pine'] .hero:not(.immersive):before {
+    background: linear-gradient(#092324f0, #092324dc 40%, transparent 72%, #07191c99);
+  }
+  [data-wardrobe='pine'] .meters {
+    margin-top: 16px;
+    gap: 11px;
+  }
+}
+@media (min-width: 1180px) and (max-width: 1490px) {
+  :is([data-wardrobe='coast'], [data-wardrobe='pine']) .sharing .share-info {
+    font-size: 0;
+    gap: 0;
+  }
+  :is([data-wardrobe='coast'], [data-wardrobe='pine']) .sharing .share-info svg {
+    width: 14px;
+    height: 14px;
+  }
+  :is([data-wardrobe='coast'], [data-wardrobe='pine']) .actions .search {
+    width: 178px;
+  }
+  :is([data-wardrobe='coast'], [data-wardrobe='pine']) #launch-work span {
+    display: none;
+  }
+  :is([data-wardrobe='coast'], [data-wardrobe='pine']) #launch-work {
+    padding: 0;
+    width: 40px;
+  }
+}
+
+/* A panorama below the navigation and a wider, denser listing. */
+@media (min-width: 901px) {
+  [data-wardrobe='metro'] .wrap {
+    width: min(91%, 1420px);
+  }
+  [data-wardrobe='metro'] .hero:not(.immersive) {
+    margin-top: 0;
+    height: clamp(224px, 18vw, 310px);
+    --shade: linear-gradient(
+      90deg,
+      var(--bg) 26%,
+      color-mix(in srgb, var(--bg) 87%, transparent) 35%,
+      transparent 60%
+    );
+  }
+  [data-wardrobe='metro'] .hero:not(.immersive) #machine {
+    padding: 0;
+  }
+  [data-wardrobe='metro'] .hero:not(.immersive):before {
+    background: var(--shade), linear-gradient(0deg, var(--bg), transparent 20%);
+  }
+  [data-wardrobe='metro'] .hero:not(.immersive) [data-do='cinema'] {
+    top: 22px;
+    right: max(4.5%, (100% - 1420px)/2);
+  }
+  [data-wardrobe='metro'] .hero:not(.immersive) .ip {
+    bottom: 17px;
+  }
+  [data-wardrobe='metro'] .wardrobe-art {
+    object-position: 73% 35%;
+  }
+  [data-wardrobe='metro'] .card {
+    min-height: 55px;
+  }
+  [data-wardrobe='metro'] .meters {
+    margin-top: 23px;
+  }
+  [data-wardrobe='metro'] header {
+    border-bottom: 1px solid var(--line);
+  }
+  [data-wardrobe='metro'] nav a.selected:after {
+    bottom: 0;
+    width: 100%;
+  }
+}
+
+/* Compact observatory, with a separate row of small instruments. */
+[data-wardrobe='space'] :is(.hostname, .measure b, .card .local, .brand) {
+  font-family: Consolas, 'SFMono-Regular', monospace;
+  font-variant-numeric: tabular-nums;
+}
+[data-wardrobe='space'] .brand img {
+  filter: grayscale(1) brightness(1.6);
+}
+[data-wardrobe='space'] .columns {
+  border-top: 1px solid var(--line);
+  background: var(--input);
+}
+[data-wardrobe='space'] .bar {
+  border-radius: 0;
+  mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+@media (min-width: 901px) {
+  [data-wardrobe='space'] .wrap {
+    width: min(93%, 1390px);
+  }
+  [data-wardrobe='space'] .top {
+    height: 54px;
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) {
+    margin: 0;
+    height: 151px;
+    border-block: 1px solid var(--line);
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) .wardrobe-art {
+    width: auto;
+    height: 137%;
+    left: auto;
+    right: 0;
+    top: -19%;
+    object-position: right;
+  }
+  [data-wardrobe='space'] .hero:not(.immersive):before {
+    background: linear-gradient(90deg, var(--bg) 23%, var(--bg) 39%, transparent 74%);
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) [data-do='cinema'] {
+    top: 12px;
+    right: max(3.5%, (100% - 1390px)/2);
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) #machine {
+    padding: 0;
+  }
+  [data-wardrobe='space'] .hostname {
+    font-size: 28px;
+    max-width: 43%;
+  }
+  [data-wardrobe='space'] .meta {
+    margin-top: 4px;
+  }
+  [data-wardrobe='space'] .meters {
+    margin-top: 17px;
+    width: min(53%, 535px);
+  }
+  [data-wardrobe='space'] .card {
+    min-height: 49px;
+  }
+  [data-wardrobe='space'] .card .tile {
+    width: 27px;
+    height: 27px;
+    border-radius: 5px;
+  }
+  [data-wardrobe='space'] .card .identity b {
+    font-size: 14px;
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) .ip {
+    bottom: auto;
+    top: 26px;
+    left: 45%;
+    right: auto;
+  }
+  [data-wardrobe='space'] .hostname .state {
+    font-family: 'Segoe UI', sans-serif;
+  }
+  [data-wardrobe='space'] .toolbar {
+    margin-bottom: 4px;
+  }
+  [data-wardrobe='space'] :is(.columns, .card) {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  [data-wardrobe] .hero:not(.immersive):before {
+    background:
+      linear-gradient(
+        90deg,
+        var(--bg),
+        color-mix(in srgb, var(--bg) 89%, transparent) 27%,
+        transparent 73%
+      ),
+      linear-gradient(var(--bg) 2%, transparent 43%, transparent 77%, var(--bg));
+  }
+  [data-wardrobe] .hero:not(.immersive) .wardrobe-art {
+    object-position: 69% 44%;
+  }
+}
+@media (max-width: 780px) {
+  [data-wardrobe] .hero:not(.immersive) .wardrobe-art {
+    top: auto;
+    height: 78%;
+  }
+  [data-wardrobe] .hero:not(.immersive):before {
+    background:
+      linear-gradient(
+        90deg,
+        var(--bg),
+        color-mix(in srgb, var(--bg) 83%, transparent) 28%,
+        transparent 77%
+      ),
+      linear-gradient(var(--bg) 23%, transparent 54%, transparent 76%, var(--bg));
+  }
+}
+@media (max-width: 700px) {
+  [data-wardrobe] .hero:not(.immersive) .wardrobe-art {
+    height: 65%;
+    bottom: 14%;
+    object-position: 61% 50%;
+  }
+  [data-wardrobe] .hero:not(.immersive):before {
+    background:
+      linear-gradient(
+        90deg,
+        var(--bg),
+        color-mix(in srgb, var(--bg) 87%, transparent) 26%,
+        transparent 76%
+      ),
+      linear-gradient(var(--bg) 26%, transparent 46%, transparent 66%, var(--bg) 86%);
+  }
+}
+@media (max-width: 480px) {
+  [data-wardrobe] .hero:not(.immersive) .wardrobe-art {
+    height: 57%;
+    bottom: 16%;
+    object-position: 67% 56%;
+  }
+  [data-wardrobe='coast'] .hero:not(.immersive) .wardrobe-art {
+    object-position: 70% 56%;
+  }
+  [data-wardrobe='space'] .hero:not(.immersive) .wardrobe-art {
+    object-position: 64% 56%;
+  }
+  [data-wardrobe] .hero:not(.immersive) #machine {
+    padding-top: 115px;
+  }
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Only actions on the units explicitly granted by sudoers can run as root.
+case "$1" in
+  --no-ask-password) exec /usr/bin/sudo -n -- /usr/bin/systemctl "$@" ;;
+  *) exec /usr/bin/systemctl "$@" ;;
+esac

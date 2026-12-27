@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0c0d14" />
+    <title>Orbit · 本机服务管理</title>
+    <script src="/wardrobe.js" data-css="/wardrobe.css" data-art="/wardrobe-art.js"></script>
+    <link rel="icon" href="/orbit.svg" />
+    <script defer src="/api.js"></script>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/motion.css" />
+    <script defer src="/dusk.js"></script>
+    <script defer src="/scene.js"></script>
+    <script defer src="/icons.js"></script>
+    <link rel="stylesheet" href="/atlas.css" />
+    <link rel="stylesheet" href="/glass.css" />
+    <script defer src="/glass.js"></script>
+    <script defer src="/stardust.js"></script>
+    <script defer src="/atlas.js"></script>
+    <script defer src="/motion.js"></script>
+    <link rel="stylesheet" href="/cinema.css" />
+    <link rel="stylesheet" href="/metrics.css" />
+    <link rel="stylesheet" href="/quick.css" />
+    <script defer src="/cinema.js"></script>
+    <script defer src="/metrics.js"></script>
+    <script defer src="/quick.js"></script>
+    <link rel="stylesheet" href="/list.css" />
+    <script defer src="/list.js"></script>
+    <link rel="stylesheet" href="/scenes.css" />
+    <link rel="stylesheet" href="/program.css" />
+    <link rel="stylesheet" href="/work.css" />
+    <script defer src="/program.js"></script>
+    <script defer src="/scenes.js"></script>
+    <script defer src="/work.js"></script>
+    <link rel="stylesheet" href="/bench.css" />
+    <script defer src="/bench.js"></script>
+    <link rel="stylesheet" href="/settings.css" />
+    <script defer src="/settings.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <canvas id="silk" aria-hidden="true"></canvas>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <filter id="drop-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+          <feImage id="drop-map" preserveAspectRatio="none" result="normals" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="normals"
+            scale="44"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#home"><img alt="" src="/orbit.svg" />Orbit</a>
+        <nav></nav>
+        <div class="tools"></div>
+      </div>
+    </header>
+    <section class="hero">
+      <canvas id="dusk" aria-hidden="true"></canvas>
+      <button type="button" id="stargaze" aria-label="在山景中点亮流星" tabindex="0"></button>
+      <button type="button" data-do="cinema" title="全屏山景时钟" aria-label="全屏山景时钟">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+        </svg>
+      </button>
+      <div class="clockFace">
+        <button type="button" title="退出时钟" aria-label="退出时钟">×</button>
+        <div><time></time><sup></sup></div>
+        <p></p>
+      </div>
+      <div id="machine" class="wrap" aria-live="off">
+        <div class="skeleton" role="status">正在读取本机状态…</div>
+      </div>
+    </section>
+    <main class="wrap">
+      <div id="error" role="alert"></div>
+      <section class="toolbar">
+        <div class="heading">
+          <h1></h1>
+          <label id="scope"
+            ><select id="scope-select" aria-label="按服务状态筛选">
+              <option value="all">全部</option>
+              <option value="running">运行中</option>
+              <option value="inactive">未运行或未知</option>
+              <option value="shared">已共享</option>
+              <option value="managed">可启停</option>
+            </select></label
+          >
+        </div>
+        <div class="actions">
+          <label class="search"
+            ><span id="glass"></span
+            ><input type="search" id="query" autocomplete="off" aria-label="搜索" /><kbd>/</kbd></label
+          >
+          <div id="views"></div>
+          <button
+            id="launch-work"
+            data-do="scenes"
+            aria-label="工作场景"
+            title="工作场景 · 一键启动常用服务"
+          ></button>
+          <button class="primary" id="add"></button>
+        </div>
+      </section>
+      <section id="desk" hidden>
+        <div id="desk-bar" aria-label="工作台"></div>
+        <div id="desk-root"></div>
+        <template id="desk-assets">
+          <i data-key="integrations" data-src="/integrations.js" data-css="/integrations.css"></i>
+          <i data-key="plugins" data-src="/plugins.js" data-css="/plugins.css"></i>
+          <i data-key="network" data-src="/netcenter.js" data-css="/netcenter.css"></i>
+          <i data-key="devices" data-src="/fleet.js" data-css="/fleet.css"></i>
+          <i data-key="diagnosis" data-src="/health.js" data-css="/health.css"></i>
+          <i data-key="automation" data-src="/jobs.js" data-css="/jobs.css"></i>
+        </template>
+      </section>
+      <div id="context"></div>
+      <div id="content"></div>
+      <button id="more-results" hidden type="button" data-do="more-results"></button>
+      <footer></footer>
+    </main>
+    <canvas id="orbit-fx" aria-hidden="true"></canvas>
+    <dialog></dialog>
+    <div id="menu" hidden></div>
+    <div id="toasts" role="status"></div>
+  </body>
+</html>

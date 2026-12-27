@@ -1,0 +1,42 @@
+# Local binaries and deployment bundles
+/Orbit.exe
+/orbit
+/orbit-linux-*
+/Orbit*.zip
+/Orbit*.tar.gz
+/SHA256SUMS
+*.exe
+*.test
+*.out
+/dist/
+/build/
+
+# Runtime configuration, credentials and backups
+.env
+.env.*
+!.env.example
+services.json*
+operator.key
+*.db
+*.db-*
+*.sqlite*
+*.key
+*.pem
+*.bak
+*.log
+/backups/
+/tools/
+/data/
+/*.json
+
+# Local tests and editors
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+playwright-report/
+test-results/
+.idea/
+.vscode/
+.DS_Store

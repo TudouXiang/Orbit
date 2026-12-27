@@ -1,0 +1,31 @@
+[Unit]
+Description=Orbit local service console
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+StartLimitIntervalSec=90
+StartLimitBurst=6
+
+[Service]
+Type=simple
+User=orbit
+Group=orbit
+StateDirectory=orbit
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/orbit
+Environment=HOME=/var/lib/orbit
+Environment=XDG_CONFIG_HOME=/var/lib/orbit
+Environment=PATH=/opt/orbit/commands:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=ORBIT_TAILSCALE_SSO=1
+ExecStart=/opt/orbit/orbit -no-desktop -config /var/lib/orbit/services.json -port 9780
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=60
+KillMode=mixed
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=-/etc/magpie
+
+[Install]
+WantedBy=multi-user.target

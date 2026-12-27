@@ -1,0 +1,196 @@
+dialog:has(.scene-box) {
+  width: min(536px, calc(100vw - 28px));
+}
+.scene-box {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scene-box .dialogActions {
+  margin-top: 20px;
+}
+.scene-scroll {
+  max-height: min(45dvh, 420px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  margin-top: 12px;
+}
+.scene-scroll:empty {
+  display: none;
+}
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 60px;
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.2s;
+}
+.scene-row:last-child {
+  border-bottom: 0;
+}
+.scene-row .tile {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.scene-row .tile svg {
+  max-width: 70%;
+  max-height: 70%;
+}
+.scene-stack {
+  flex: none;
+  width: 41px;
+  display: flex;
+  align-items: center;
+}
+.scene-stack .tile + .tile {
+  width: 24px;
+  height: 24px;
+  margin: 12px 0 0 -15px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #222333;
+}
+.scene-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0 5px;
+}
+.scene-name > * {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.scene-name b {
+  font-weight: 550;
+}
+.scene-row small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.scene-row button {
+  flex: none;
+  min-width: 30px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.scene-row .soft {
+  color: #c9baff;
+  font-size: 13px;
+  padding: 0 11px;
+  gap: 5px;
+  margin-right: 3px;
+}
+.scene-row button:enabled:hover {
+  background-color: #aa99ff27;
+  color: white;
+}
+.scene-row [data-scene='up'] svg {
+  transform: rotate(180deg);
+}
+.scene-row [data-scene='delete']:hover,
+.scene-row [data-scene='remove']:hover,
+.scene-box .scene-error,
+.scene-row[data-state='error'] :is(.scene-seq, .scene-status) {
+  color: #ff9ba6;
+}
+.scene-box button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.scene-box select:disabled {
+  color: var(--sub);
+  opacity: 0.85;
+}
+.scene-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px 0 0;
+  cursor: pointer;
+  min-height: 34px;
+}
+.scene-row input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #896aec;
+  cursor: pointer;
+}
+.scene-row input:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+}
+.scene-run [role='status'] {
+  color: var(--fg);
+}
+.scene-seq {
+  width: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+}
+.scene-seq,
+.scene-status {
+  font-size: 13px;
+  color: var(--dim);
+  flex: none;
+}
+.scene-row[data-state='ready'] :is(.scene-seq, .scene-status) {
+  color: var(--green);
+}
+.scene-row[data-state='working'] :is(.scene-seq, .scene-status),
+.scene-status a {
+  color: #c4b7ff;
+}
+.scene-status a {
+  min-height: 34px;
+  gap: 5px;
+}
+.scene-status a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.scene-note:empty {
+  display: none;
+}
+.scene-box .dialogActions .primary {
+  color: white;
+  height: 40px;
+}
+@media (max-width: 500px) {
+  dialog:has(.scene-box) form {
+    padding: 18px 14px;
+  }
+  .scene-row {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  .scene-row .soft {
+    padding: 0 8px;
+    margin: 0;
+  }
+  .scene-row .tile,
+  .scene-stack {
+    display: none;
+  }
+  .scene-row label {
+    margin: 0;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .scene-row button {
+    min-width: 28px;
+    height: 36px;
+  }
+  .scene-seq {
+    width: 16px;
+  }
+  .scene-box .dialogActions button {
+    padding-inline: 14px;
+  }
+}

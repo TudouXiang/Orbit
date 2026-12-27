@@ -1,0 +1,9 @@
+# Root-owned helper validates and executes only local Serve operations.
+orbit ALL=(root) NOPASSWD: /opt/orbit/serve-control
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password start -- magpie.service
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password stop -- magpie.service
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password restart -- magpie.service
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password start -- mihomo.service
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password stop -- mihomo.service
+orbit ALL=(root) NOPASSWD: /usr/bin/systemctl --no-ask-password restart -- mihomo.service
+orbit ALL=(root) NOPASSWD: /usr/local/sbin/orbit-magpie-key ""

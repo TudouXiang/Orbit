@@ -1,0 +1,194 @@
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-do='cinema'],
+.clockFace button {
+  position: absolute;
+  right: max(5.5%, (100% - 1136px)/2);
+  top: 88px;
+  color: #fff;
+  z-index: 2;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: #15153555;
+  border: 1px solid #efebff44;
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 4px 10px #11122c25;
+  backdrop-filter: blur(9px);
+}
+[data-do='cinema']:hover,
+.clockFace button:hover {
+  background: #ffffff35;
+}
+.clockFace {
+  display: none;
+}
+.viewing,
+.viewing body {
+  overflow: hidden;
+}
+.hero.immersive,
+[data-surface='glass'] .hero.immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  animation: none;
+}
+.immersive #machine,
+.immersive [data-do='cinema'] {
+  display: none;
+}
+.immersive #stargaze {
+  inset: 0;
+}
+.immersive #dusk {
+  width: max(100vw, 500dvh);
+  height: max(20vw, 100dvh);
+  top: 50%;
+  left: 64%;
+  right: auto;
+  translate: -69.66% -50%;
+}
+.immersive:before {
+  background:
+    linear-gradient(90deg, #0c0c29b3, transparent 62%), linear-gradient(0deg, #0c0c2966, transparent 35%);
+}
+.immersive .clockFace {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding-left: 8%;
+  color: #fff;
+}
+.clockFace button {
+  pointer-events: auto;
+  top: 24px;
+  right: 24px;
+  width: 42px;
+  height: 42px;
+  font-size: 24px;
+}
+.clockFace > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  filter: drop-shadow(0 8px 26px #18094744);
+}
+.clockFace time {
+  font:
+    600 min(13vw, 34vh) / 1.1 'Segoe UI',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  background: linear-gradient(160deg, white, #ffffffc4);
+  color: transparent;
+  background-clip: text;
+}
+.clockFace sup {
+  font:
+    300 3.2vw Consolas,
+    monospace;
+}
+.clockFace p {
+  font-size: clamp(17px, 1.55vw, 34px);
+  letter-spacing: 0.22em;
+  margin: 18px 0 0 8px;
+}
+.meters button {
+  display: block;
+  min-width: 0;
+  position: relative;
+  align-self: start;
+}
+.meters button:before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 12px;
+  transition: 0.22s;
+  z-index: -1;
+}
+.meters button:hover:before {
+  background: #ffffff14;
+  box-shadow: inset 0 1px 0 #ffffff45;
+}
+.meters button:hover .measure {
+  color: white;
+}
+[data-motion='full'] .meters button:hover svg {
+  animation: snap-in 0.33s ease-out;
+}
+@media (max-width: 700px) {
+  [data-do='cinema'] {
+    width: 27px;
+    height: 27px;
+    right: 4%;
+    top: 110px;
+  }
+  [data-do='cinema'] svg {
+    width: 14px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .immersive #dusk {
+    left: 50%;
+  }
+  .immersive .clockFace {
+    padding: 12vh 0 0;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .immersive:before {
+    background: linear-gradient(180deg, #101133aa, transparent 40%);
+  }
+  .clockFace time {
+    font-size: 22vw;
+  }
+  .clockFace sup {
+    font-size: 5.6vw;
+  }
+  .clockFace p {
+    margin: 10px 0;
+  }
+}
+@media (min-aspect-ratio: 3/1) {
+  .immersive #dusk {
+    left: 69.66%;
+  }
+}
+
+@media (max-width: 700px) {
+  #machine .ip {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+  }
+}
+dialog {
+  overflow-x: hidden;
+}
+#stargaze:active {
+  transform: none;
+}
+.immersive .clockFace > button {
+  color: white;
+}
+@media (min-aspect-ratio: 3/2) and (max-aspect-ratio: 21/10) {
+  .immersive #dusk {
+    left: 54%;
+  }
+}

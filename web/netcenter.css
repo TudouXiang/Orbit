@@ -1,0 +1,460 @@
+#desk-network {
+  --nc-rx: #58dacc;
+  --nc-tx: var(--flare, var(--violet));
+  --nc-alert: #ff92a8;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+html[data-wardrobe-surface='light'] #desk-network {
+  --nc-rx: #00746f;
+  --nc-tx: var(--violet);
+  --nc-alert: #bf3752;
+}
+#desk-network h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-right: auto;
+}
+#desk-network b {
+  font-weight: 550;
+}
+#desk-network p {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.75;
+  margin: 8px 0 12px;
+}
+#desk-network p b {
+  color: var(--fg);
+}
+#desk-network :is(button, select) {
+  font-size: 13px;
+}
+#desk-network button:not(.nc-adapter) {
+  min-height: 34px;
+  white-space: nowrap;
+  gap: 6px;
+}
+#desk-network button:not(.soft, .nc-adapter) {
+  color: var(--sub);
+}
+#desk-network button:hover:not(:disabled, .nc-adapter) {
+  color: var(--violet);
+}
+#desk-network button.soft {
+  height: 36px;
+  padding-inline: 14px;
+}
+#desk-network button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#desk-network[aria-busy='true'] button {
+  cursor: progress;
+  opacity: 0.6;
+}
+.nc-warning,
+.nc-fail {
+  color: var(--nc-alert);
+}
+.nc-warning {
+  padding: 8px 0;
+}
+.nc-live-top,
+.nc-top,
+.nc-values,
+.nc-options,
+.nc-peers,
+.nc-rule,
+.nc-times {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.nc-live-top,
+.nc-top {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-height: 36px;
+}
+#desk-network .nc-live-top h2 {
+  margin-right: 0;
+}
+.nc-live-top button {
+  margin-left: auto;
+}
+.nc-live-top [aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#nc-live-state,
+#nc-total,
+.nc-times,
+.nc-labels {
+  font-size: 12px;
+  color: var(--dim);
+}
+.nc-live-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(340px, 1fr);
+  gap: clamp(28px, 5vw, 76px);
+  margin-block: 14px 22px;
+}
+.nc-values {
+  gap: 16px;
+  font-size: 17px;
+  height: 28px;
+}
+#nc-name {
+  font-size: 14px;
+  color: var(--sub);
+  margin-right: auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.nc-rx,
+.nc-tx {
+  white-space: nowrap;
+}
+.nc-rx,
+.nc-ok,
+#desk-network .nc-enabled,
+.nc-ping-result {
+  color: var(--nc-rx);
+}
+.nc-tx {
+  color: var(--nc-tx);
+}
+.nc-plot {
+  position: relative;
+  height: 138px;
+  margin: 15px 0 6px;
+  cursor: crosshair;
+}
+.nc-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#nc-limit {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  color: var(--dim);
+  font-size: 11px;
+}
+#nc-hover {
+  position: absolute;
+  top: 8px;
+  pointer-events: none;
+  padding: 6px 10px;
+  white-space: pre-line;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--panel);
+  box-shadow: 0 4px 20px #0002;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.nc-times {
+  justify-content: space-between;
+}
+.nc-adapter,
+.nc-sites-row,
+.nc-node {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  column-gap: 12px;
+  text-align: left;
+}
+.nc-adapter {
+  grid-template-columns: minmax(0, 1fr) 92px 92px;
+  padding: 8px 6px;
+}
+.nc-adapter > :not(:first-child) {
+  text-align: right;
+}
+.nc-adapter > span:first-child,
+.nc-node label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.nc-adapter i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.nc-adapter i.nc-up {
+  background: var(--nc-rx);
+}
+#desk-network small {
+  color: var(--dim);
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.nc-adapter span span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nc-adapter[aria-pressed='true'] {
+  background: var(--tint);
+  border-radius: 9px;
+}
+.nc-adapter:hover {
+  color: var(--nc-tx);
+}
+.nc-adapter[aria-pressed='true'] > :nth-child(2) {
+  color: var(--nc-rx);
+}
+.nc-adapter[aria-pressed='true'] > :nth-child(3) {
+  color: var(--nc-tx);
+}
+#nc-adapters {
+  max-height: 212px;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+#nc-adapters button:focus-visible {
+  outline-offset: -2px;
+}
+#nc-total {
+  padding: 12px 6px 0;
+}
+.nc-section {
+  border-top: 1px solid var(--line);
+  padding: 22px 0 19px;
+}
+.nc-sites-row {
+  grid-template-columns: minmax(166px, 1.6fr) 1fr 1fr 0.94fr 114px;
+}
+.nc-sites-row,
+.nc-node {
+  padding: 12px 4px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+}
+.nc-sites-row.nc-labels,
+.nc-node.nc-labels {
+  min-height: 35px;
+  padding-block: 8px;
+  border: 0;
+}
+.nc-spark {
+  width: 112px;
+  height: 25px;
+  vertical-align: middle;
+}
+.nc-options {
+  margin-block: 18px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.nc-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.nc-options label:first-child {
+  flex: 1 1 250px;
+  margin-right: auto;
+}
+.nc-options select,
+.nc-peers select {
+  height: 36px;
+}
+.nc-peers {
+  max-width: 560px;
+}
+.nc-ping-result:not(:empty) {
+  margin-top: 12px;
+}
+.nc-rule {
+  margin: 10px 0;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nc-rule b {
+  color: var(--nc-rx);
+}
+.nc-node {
+  grid-template-columns: minmax(170px, 1.8fr) 1fr 0.9fr 0.8fr 0.6fr 90px;
+  font-size: 13px;
+  min-height: 44px;
+  padding-block: 6px;
+}
+.nc-node label,
+.nc-check {
+  cursor: pointer;
+}
+.nc-node span:last-child {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+#desk-network .nc-node label span {
+  display: block;
+}
+#desk-network .nc-node label small {
+  color: var(--nc-rx);
+}
+.nc-node input,
+form .nc-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  cursor: pointer;
+  margin: 0;
+  accent-color: var(--violet);
+}
+form .nc-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+.nc-setup .red {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.nc-report details {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.nc-report summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.nc-report .pair {
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .nc-live-body {
+    gap: 26px;
+    grid-template-columns: minmax(0, 1fr) minmax(304px, 1fr);
+  }
+  .nc-values {
+    font-size: 15px;
+    gap: 10px;
+  }
+  .nc-adapter {
+    grid-template-columns: minmax(0, 1fr) 82px 82px;
+    column-gap: 7px;
+  }
+  .nc-node {
+    grid-template-columns: minmax(130px, 1fr) 82px 82px 68px 45px 78px;
+  }
+}
+@media (max-width: 760px) {
+  .nc-live-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .nc-sites-row {
+    grid-template-columns: minmax(140px, 1.3fr) 1fr 75px 68px;
+    font-size: 13px;
+  }
+  .nc-sites-row > :last-child,
+  .nc-node > :nth-child(5) {
+    display: none;
+  }
+  .nc-node {
+    grid-template-columns: minmax(110px, 1fr) 72px 71px 60px 70px;
+    column-gap: 8px;
+  }
+  .nc-options {
+    gap: 10px;
+  }
+  .nc-options label:first-child {
+    flex-basis: 100%;
+  }
+  .nc-options label:nth-child(2) {
+    margin-right: auto;
+  }
+  .nc-plot {
+    height: 96px;
+  }
+  .nc-top {
+    gap: 12px;
+  }
+}
+@media (max-width: 540px) {
+  #desk-network h2 {
+    font-size: 16px;
+  }
+  #desk-network .nc-top h2 {
+    width: 100%;
+  }
+  .nc-live-top,
+  .nc-top {
+    gap: 8px;
+  }
+  #desk-network .nc-top button.soft {
+    margin-left: auto;
+  }
+  #desk-network button:not(.nc-adapter),
+  #desk-network select {
+    font-size: 12px;
+  }
+  #desk-network button.soft {
+    padding-inline: 10px;
+  }
+  #desk-network .nc-labels,
+  #desk-network small,
+  .nc-times,
+  #nc-live-state {
+    font-size: 11px;
+  }
+  #desk-network .nc-adapter {
+    font-size: 12px;
+  }
+  .nc-sites-row {
+    grid-template-columns: minmax(118px, 1fr) 90px 70px;
+    column-gap: 6px;
+    padding-inline: 0;
+    font-size: 12px;
+  }
+  .nc-sites-row > :nth-child(4),
+  .nc-node > :nth-child(3) {
+    display: none;
+  }
+  .nc-sites-row > :nth-child(3) {
+    text-align: right;
+  }
+  .nc-node {
+    grid-template-columns: minmax(72px, 1fr) 62px 46px 60px;
+    gap: 6px;
+    padding-inline: 0;
+    font-size: 12px;
+  }
+  .nc-node :last-child {
+    gap: 8px;
+  }
+  .nc-options label:nth-child(2) {
+    flex-basis: 100%;
+  }
+  .nc-values {
+    font-size: 13px;
+  }
+  .nc-live-body {
+    margin: 6px 0 16px;
+  }
+  .nc-section {
+    padding: 16px 0;
+  }
+}

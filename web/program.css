@@ -1,0 +1,181 @@
+dialog:has(.program-editor, .program-port),
+dialog.program-unlock {
+  width: min(494px, calc(100vw - 28px));
+}
+dialog:has(.program-logs) {
+  width: min(820px, calc(100vw - 28px));
+}
+.program-heading,
+.program-arg-title,
+.program-tools,
+.program-caption,
+.program-path-title,
+label.program-restart {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.program-heading {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.program-heading b {
+  color: var(--fg);
+  font-weight: 550;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.program-heading .tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.program-heading .tile svg {
+  max-width: 72%;
+}
+.program-heading > svg,
+.program-caption [role='status'],
+.program-path-title [role='status'] {
+  color: var(--flare);
+}
+.program-state,
+.program-heading button,
+.program-path-title button,
+.program-format,
+.program-restart small {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.program-heading button,
+.program-path-title button,
+.program-format {
+  color: var(--flare);
+  padding: 5px 0;
+}
+.program-editor p {
+  margin-top: 8px;
+}
+.program-arg-title {
+  margin: 12px 0 4px;
+}
+.program-arg-title label {
+  margin: 0;
+}
+#program-args,
+.program-path,
+.program-logs pre {
+  display: block;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.65 Consolas,
+    Menlo,
+    monospace;
+  color: var(--fg);
+}
+#program-args {
+  resize: vertical;
+  width: 100%;
+  min-height: 66px;
+  max-height: 34dvh;
+}
+#program-args:focus,
+.program-logs pre:focus-visible {
+  outline: 1px solid var(--flare);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.program-restart {
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+.program-restart small,
+p.program-arg-help,
+.program-caption {
+  color: var(--dim);
+  font-size: 12px;
+}
+.program-restart input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--flare);
+}
+.dialogActions button.program-detach {
+  padding-inline: 0;
+  margin-right: auto;
+  color: #ff9aac;
+}
+.program-tools {
+  margin-block: 16px 10px;
+}
+.program-tools button {
+  padding-inline: 13px;
+  font-size: 13px;
+}
+.program-tools button[aria-pressed='true'] {
+  color: var(--green);
+}
+.program-tools button:disabled,
+.program-check:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.program-logs pre {
+  height: clamp(145px, 46dvh, 520px);
+  margin: 0 0 10px;
+  padding: 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  color: #d8dce9;
+  background: #080b16ad;
+}
+.program-caption {
+  justify-content: space-between;
+}
+.program-result {
+  font-size: 13px;
+  margin-top: 13px;
+  color: var(--dim);
+}
+.program-result .program-warning {
+  color: #ffc795;
+}
+.program-path-title {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.program-path {
+  margin: 10px 0 0;
+  user-select: all;
+}
+.program-path + .pick,
+.program-path-title + .pick {
+  margin-top: 14px;
+}
+@media (max-width: 480px) {
+  dialog:has(.program-editor, .program-port, .program-logs) form,
+  .program-unlock form {
+    padding: 18px 16px;
+  }
+  dialog:has(.program-editor) .dialogActions button:not(.program-detach) {
+    padding-inline: 10px;
+  }
+  .program-tools {
+    gap: 6px;
+  }
+  .program-tools button {
+    padding-inline: 10px;
+  }
+  .program-restart small {
+    margin-left: 26px;
+  }
+  .program-logs .program-heading {
+    flex-wrap: wrap;
+  }
+}

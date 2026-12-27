@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keep inventory and connectivity checks unprivileged.
+if [ "$1" = serve ] && [ "$2" = --bg ]; then
+    exec /usr/bin/sudo -n -- /opt/orbit/serve-control "$@"
+fi
+exec /usr/bin/tailscale "$@"

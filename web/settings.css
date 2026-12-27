@@ -1,0 +1,424 @@
+/* A single sheet, with navigation and a stable reading column. */
+.tools button.settings-entry {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.tools button.settings-entry svg {
+  width: 18px;
+  height: 18px;
+}
+.tools .settings-entry:hover {
+  color: var(--fg);
+}
+[data-wardrobe='coast'] .tools .settings-entry span {
+  display: none;
+}
+dialog:has(.prefs) {
+  width: min(790px, calc(100vw - 28px));
+  height: min(728px, 92dvh);
+  overflow: hidden;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(10px + var(--edge, 12px));
+}
+dialog:has(.prefs) form {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+dialog:has(.prefs) .dialogTitle {
+  height: 66px;
+  padding: 0 25px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  letter-spacing: 0.03em;
+}
+dialog:has(.prefs) .dialogActions {
+  margin: 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+dialog:has(.prefs) [hidden] {
+  display: none !important;
+}
+.prefs {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+.pref-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 18px 12px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 23%, transparent);
+}
+.pref-tabs button {
+  border-radius: var(--edge, 11px);
+  padding: 12px 14px;
+  gap: 12px;
+  justify-content: flex-start;
+  color: var(--sub);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pref-tabs button[aria-pressed='true'],
+.prefs .pf-back:hover {
+  color: var(--violet);
+  background: color-mix(in srgb, var(--violet) 13%, transparent);
+}
+.pref-tabs button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.pref-tabs button:hover,
+.prefs .pf-plugin:hover {
+  background-color: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.pref-body {
+  padding: 24px 27px 28px;
+  overflow: auto;
+  min-width: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.pref-body h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+}
+.pref-body h3 {
+  margin: 25px 0 6px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.pref-body p {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+.pref-body label {
+  color: var(--sub);
+}
+.pref-body .pf-desc {
+  margin: 7px 0 19px;
+}
+.pref-body .pick {
+  background: var(--tint);
+  color: var(--violet);
+  justify-content: flex-start;
+  min-height: 46px;
+}
+.pref-body .pick + label {
+  margin-top: 22px;
+}
+.pref-body .palette {
+  gap: 13px;
+}
+.pref-body .palette canvas {
+  width: 100%;
+  height: auto;
+  border-radius: min(12px, var(--edge, 10px));
+}
+.pref-body :is(.pf-save, .pf-group) {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+.pf-save {
+  margin-top: 24px;
+}
+.prefs .primary,
+.prefs .soft,
+.prefs .pf-warn {
+  min-height: 36px;
+  padding: 7px 14px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.prefs .pf-warn {
+  color: #eb667b;
+  margin-right: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pf-note {
+  padding: 0 0 8px;
+}
+.prefs .pf-line,
+.prefs .pf-plugin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 56px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: left;
+}
+.pf-line > div:first-child,
+.pf-line > b,
+.pf-plugin b {
+  flex: 1 1 135px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pf-line b,
+.pf-plugin b {
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--fg);
+}
+.pf-line small,
+.pf-plugin small,
+.pf-spec small {
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+.pf-line small {
+  display: block;
+  margin-top: 3px;
+}
+.prefs .pf-plugin {
+  padding: 11px 4px;
+}
+.prefs .pf-plugin svg {
+  color: var(--dim);
+}
+.prefs .pf-plugin svg:first-child {
+  color: var(--violet);
+  margin-right: 4px;
+}
+.prefs .pf-back {
+  color: var(--violet);
+  margin: -6px 0 13px -7px;
+  gap: 4px;
+  font-size: 13px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border-radius: 8px;
+}
+.pf-back svg {
+  transform: rotate(180deg);
+}
+.prefs .pf-search {
+  margin-bottom: 8px;
+  width: 100%;
+}
+.prefs .pf-toggle {
+  position: relative;
+  display: flex;
+  margin: 0;
+  cursor: pointer;
+}
+.pf-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pf-toggle span {
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 30px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+  padding: 3px;
+}
+.pf-toggle span:after {
+  content: '';
+  display: block;
+  background: var(--fg);
+  border-radius: 100%;
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 1px 3px #0002;
+}
+.pf-toggle input:checked + span {
+  background: var(--violet);
+}
+.pf-toggle input:checked + span:after {
+  transform: translateX(16px);
+  background: var(--bg);
+}
+.pf-toggle input:focus-visible + span {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+}
+.pf-toggle input:disabled + span {
+  opacity: 0.6;
+}
+[data-motion='full'] .pf-toggle span:after {
+  transition: transform 0.18s ease-out;
+}
+.pf-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 15px;
+}
+.pf-checks .pf-check {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.pf-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--violet);
+}
+.pf-error:not(:empty) {
+  color: var(--red, #ec7e88);
+  padding: 12px 0 4px;
+  font-size: 13px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pf-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 24px 0 28px;
+  font-size: 12px;
+}
+.pf-swatches i {
+  height: 50px;
+  display: block;
+  border-radius: var(--edge, 10px);
+  border: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.pf-swatches small {
+  display: block;
+  font:
+    11px/1.7 ui-monospace,
+    monospace;
+  color: var(--dim);
+}
+.pf-swatches div:nth-child(1) i {
+  background: var(--bg);
+}
+.pf-swatches div:nth-child(2) i {
+  background: var(--panel);
+}
+.pf-swatches div:nth-child(3) i {
+  background: var(--fg);
+}
+.pf-swatches div:nth-child(4) i {
+  background: var(--dim);
+}
+.pf-swatches div:nth-child(5) i {
+  background: var(--violet);
+}
+.pf-spec {
+  border-block: 1px solid var(--line);
+  padding: 20px 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pf-spec h3 {
+  margin: 0;
+  width: 100%;
+}
+.pf-spec b {
+  font-size: 20px;
+}
+@media (max-width: 960px) {
+  .tools button.settings-entry {
+    width: 32px;
+    padding: 0;
+  }
+  .tools button.settings-entry span {
+    display: none;
+  }
+}
+@media (max-width: 670px) {
+  dialog:has(.prefs) {
+    width: calc(100vw - 16px);
+    height: 94dvh;
+    max-height: 94dvh;
+    max-width: 100%;
+    border-radius: 18px;
+  }
+  dialog:has(.prefs) .dialogTitle {
+    padding: 0 17px;
+    height: 52px;
+    font-size: 18px;
+  }
+  .prefs {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .pref-tabs {
+    flex-direction: row;
+    gap: 2px;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .pref-tabs button {
+    flex: 1;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    padding: 8px 2px;
+  }
+  .pref-tabs svg {
+    width: 16px;
+    height: 16px;
+  }
+  .pref-body {
+    padding: 18px 16px 30px;
+  }
+  .pref-body .palette {
+    gap: 8px;
+  }
+  .pf-swatches {
+    gap: 4px;
+  }
+  .pf-swatches small {
+    font-size: clamp(8px, 2.45vw, 11px);
+  }
+  .prefs .pf-plugin b {
+    flex-basis: 96px;
+  }
+  .prefs .pf-line .pf-group {
+    margin-left: auto;
+  }
+  dialog:has(.prefs) .dialogActions {
+    padding: 10px 15px 14px;
+  }
+  .pref-body .choices button {
+    font-size: 12px;
+  }
+  .prefs input,
+  .prefs select {
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,581 @@
+:root {
+  --halo: #9c77ff3a;
+  --flare: #a890ff;
+  --tint: #9e82ff17;
+}
+[data-sky='blue'] {
+  --halo: #528bff47;
+  --flare: #76c6ff;
+  --tint: #66aeff19;
+}
+[data-sky='rose'] {
+  --halo: #f97da540;
+  --flare: #ffaad2;
+  --tint: #f59dbd17;
+}
+[data-sky='night'] {
+  --halo: #3fe4df38;
+  --flare: #76eedf;
+  --violet: #83e4e5;
+  --tint: #4ed4ec18;
+}
+
+[data-sky='night'] .primary:not(.danger),
+[data-sky='night'] .on .switch {
+  background: linear-gradient(120deg, #169eae, #436cd5);
+}
+[data-sky] nav a.selected:after {
+  background: var(--violet);
+  box-shadow: 0 -3px 17px var(--halo);
+}
+[data-sky] #views .active,
+.soft,
+.pick {
+  color: var(--violet);
+  background-color: var(--tint);
+}
+[data-sky] .ts.on,
+.route-link {
+  color: var(--violet);
+}
+/* Artwork interactions share the hero without covering text and controls. */
+#stargaze {
+  position: absolute;
+  inset: 0 0 0 41%;
+  border-radius: 18px;
+  cursor: crosshair;
+}
+#stargaze:focus-visible {
+  outline-offset: -5px;
+}
+#machine {
+  pointer-events: none;
+  position: relative;
+}
+#machine > * {
+  pointer-events: auto;
+}
+@keyframes beam {
+  0%,
+  63% {
+    transform: translateX(-125%);
+  }
+  98%,
+  100% {
+    transform: translateX(125%);
+  }
+}
+@keyframes breathe {
+  0%,
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  8% {
+    opacity: 0.7;
+  }
+  55% {
+    opacity: 0;
+    transform: scale(3.7);
+  }
+}
+@keyframes drift-in {
+  from {
+    scale: 0.5 1;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes roll {
+  0%,
+  100% {
+    rotate: 0;
+  }
+  36% {
+    rotate: -28deg;
+  }
+  77% {
+    rotate: 13deg;
+  }
+}
+@keyframes hover-light {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.1);
+    opacity: 0.36;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+[data-motion='full'] .hostname .state i {
+  position: relative;
+}
+[data-motion='full'] .hostname .state i:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  animation: breathe 3.6s ease-out infinite;
+}
+.bar > div {
+  position: relative;
+  overflow: hidden;
+}
+[data-motion='full'] .bar > div:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, transparent 25%, #fff8 55%, transparent 85%);
+  animation: beam 6s ease-in-out infinite;
+}
+.meters > :nth-child(2) .bar > div:after {
+  animation-delay: 0.24s;
+}
+.meters > :nth-child(3) .bar > div:after {
+  animation-delay: 0.48s;
+}
+.measure b {
+  font-variant-numeric: tabular-nums;
+}
+nav a.selected:after {
+  animation: drift-in 0.38s ease-out both;
+}
+[data-motion='full'] .brand:hover img {
+  animation: roll 1s ease-in-out;
+}
+[data-motion='full'] .tools [data-do='settings'] svg {
+  transition: rotate 0.52s cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+[data-motion='full'] .tools [data-do='settings']:hover svg {
+  rotate: 90deg;
+}
+[data-motion='full'] .card {
+  position: relative;
+  isolation: isolate;
+}
+[data-motion='full'] .card:before {
+  content: '';
+  pointer-events: none;
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transition: opacity 0.38s;
+}
+[data-motion='full'] .card:before {
+  background: radial-gradient(
+    235px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    var(--tint),
+    transparent
+  );
+  z-index: -1;
+}
+.card .tile {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.4s cubic-bezier(0.2, 1.6, 0.3, 1),
+    box-shadow 0.35s;
+}
+.card .tile:after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  transform: translateX(-130%) rotate(-22deg);
+  background: linear-gradient(90deg, transparent, #fff5, transparent);
+}
+.mini svg,
+.ts svg {
+  transition:
+    translate 0.3s,
+    transform 0.3s;
+}
+@media (hover: hover) {
+  [data-motion='full'] .card:hover:before {
+    opacity: 1;
+  }
+  [data-motion='full'] .card:hover .tile {
+    transform: translateY(-1px) scale(1.06);
+    box-shadow:
+      inset 0 1px 2px #fff5,
+      0 6px 21px -5px var(--b);
+  }
+  [data-motion='full'] .card:hover .tile:after {
+    transform: translateX(130%) rotate(-22deg);
+    transition: transform 0.72s;
+  }
+  [data-motion='full'] .card a.mini:hover svg {
+    translate: 2px -2px;
+  }
+  [data-motion='full'] .ts:hover svg {
+    transform: scale(1.16);
+  }
+  [data-motion='full'] .ts:hover .switch {
+    box-shadow: 0 0 0 4px var(--tint);
+  }
+  [data-motion='full'] .row:hover {
+    background: var(--tint);
+  }
+  [data-motion='full'] .row {
+    transition: background 0.22s;
+  }
+}
+.mini,
+.primary,
+.tools button,
+#views button,
+.ts,
+.more,
+.ip {
+  overflow: hidden;
+  isolation: isolate;
+}
+.mini,
+.primary,
+.tools button,
+#views button,
+.ts,
+.more {
+  position: relative;
+}
+.ts {
+  border-radius: 9px;
+  padding: 0 5px;
+  margin: 0 -5px;
+}
+.ink {
+  position: absolute;
+  width: 120%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle, #e2d9ff80, transparent 72%);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: pop 0.52s ease-out both;
+}
+@keyframes slide-on {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+.switch.swapped:after {
+  animation: slide-on 0.38s cubic-bezier(0.25, 1.42, 0.48, 1) reverse;
+}
+.on .switch.swapped:after {
+  animation-direction: normal;
+}
+.on .switch {
+  box-shadow: 0 0 14px -4px var(--flare);
+}
+.ts.pending .switch {
+  animation: hover-light 0.64s infinite alternate;
+}
+[data-motion='full'] dialog[open]::backdrop {
+  animation: shade 0.25s both;
+}
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.palette {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 17px;
+}
+.palette button.active canvas {
+  outline-color: var(--violet);
+}
+.palette button.active {
+  color: var(--violet);
+}
+.palette button {
+  transition: transform 0.25s;
+}
+.palette button:hover {
+  transform: translateY(-2px);
+}
+.choices {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  background: var(--input);
+  border-radius: 11px;
+  margin-top: 8px;
+}
+.choices button {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--dim);
+  height: 32px;
+  border-radius: 8px;
+}
+.choices button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--violet);
+  box-shadow: inset 0 0 0 1px var(--halo);
+}
+.choices button:hover {
+  color: white;
+}
+.choices button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+form .hint {
+  font-size: 12px;
+  margin: 8px 0;
+}
+form details {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--dim);
+}
+form summary {
+  cursor: pointer;
+}
+form details p {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  #stargaze {
+    inset: 0 0 22% 30%;
+  }
+}
+[data-motion='off'] *,
+[data-motion='off'] *::after,
+[data-motion='off'] *::before,
+[data-motion='off'] dialog::backdrop {
+  transition: none !important;
+  animation: none !important;
+}
+[data-motion='off'] .card:hover,
+[data-motion='off'] .palette button:hover,
+[data-motion='off'] a:active,
+[data-motion='off'] button:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#orbit-fx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+  pointer-events: none;
+}
+.dialog-spark {
+  position: absolute;
+  pointer-events: none;
+  width: 66px;
+  height: 66px;
+  translate: -50% -50%;
+  color: var(--flare);
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  animation: touch-flare 0.61s cubic-bezier(0.1, 0.65, 0.45, 1) both;
+}
+.dialog-spark:after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #fffe;
+  border-radius: 50%;
+  rotate: -35deg;
+  scale: 1.36 0.6;
+}
+.dialog-spark.pixel {
+  border: dashed 4px var(--flare);
+}
+.dialog-spark.pixel:after {
+  border-style: dotted;
+}
+.dialog-spark.pulse:after {
+  scale: 0.78;
+  rotate: 0deg;
+}
+@keyframes touch-flare {
+  from {
+    scale: 0.06;
+    opacity: 1;
+  }
+  to {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+.card .identity b {
+  cursor: pointer;
+}
+.inspect-button {
+  flex: none;
+  border-radius: 14px;
+}
+.card .tile {
+  pointer-events: none;
+}
+.card .local,
+.endpoint button {
+  position: relative;
+}
+.endpoint button {
+  flex: none;
+}
+.copyOk {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #184641;
+  color: #76ffce;
+  border-radius: inherit;
+  z-index: 4;
+}
+.local .copyOk {
+  border-radius: 5px;
+}
+.copyOk svg:last-child {
+  opacity: 1;
+}
+#toasts > div {
+  position: relative;
+  overflow: hidden;
+  --progress: var(--green);
+}
+#toasts > .bad {
+  --progress: #ff92a8;
+}
+[data-motion='full'] #toasts > div:after {
+  position: absolute;
+  content: '';
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform-origin: left;
+  background: var(--progress);
+  opacity: 0.7;
+  animation: vanish var(--duration) linear both;
+}
+@keyframes vanish {
+  to {
+    transform: scaleX(0);
+  }
+}
+#views button {
+  transition:
+    background 0.18s,
+    color 0.2s;
+}
+[data-motion='full'] #views button.active svg {
+  animation: snap-in 0.43s cubic-bezier(0.1, 0.8, 0.2, 1.5);
+}
+@keyframes snap-in {
+  from {
+    scale: 0.63;
+    rotate: -9deg;
+  }
+  to {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+[data-motion='full'] .search:focus-within #glass {
+  color: var(--flare);
+  filter: drop-shadow(0 0 5px var(--halo));
+}
+.search {
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.search:focus-within {
+  border-color: var(--violet);
+  box-shadow:
+    0 0 0 3px var(--tint),
+    0 0 21px var(--tint);
+}
+[data-motion='full'] .icons label:has(:checked) .tile {
+  animation: snap-in 0.32s ease-out;
+}
+[data-motion='full'] #menu {
+  transform-origin: top right;
+  animation: unfold 0.2s ease-out;
+}
+@keyframes unfold {
+  from {
+    opacity: 0.2;
+    scale: 0.9;
+    translate: 0 -5px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+.sweep {
+  position: absolute;
+  pointer-events: none;
+  top: -15%;
+  bottom: -15%;
+  left: -34%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, #eeeaff09 50%, #ecedff3d 98%, #fff9 99%, transparent);
+  animation: sweep 0.94s cubic-bezier(0.22, 0.6, 0.35, 1) both;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(0) skewX(-16deg);
+  }
+  to {
+    transform: translateX(480%) skewX(-16deg);
+  }
+}
+@media (max-width: 420px) {
+  #views button {
+    width: 31px;
+  }
+  .search {
+    min-width: 0;
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .search input {
+    font-size: 12px;
+  }
+  .actions {
+    min-width: 0;
+  }
+}

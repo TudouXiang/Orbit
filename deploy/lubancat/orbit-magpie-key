@@ -1,0 +1,173 @@
+#!/usr/bin/python3 -IS
+"""Write-only WebKey management for the installed Magpie systemd unit."""
+import fcntl
+import http.client
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import time
+
+KEY = re.compile(rb"[a-zA-Z0-9._~-]{16,4096}")
+FILE = "web.env"
+DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+UNIT = "magpie.service"
+
+
+def check(info, mode):
+    if info.st_uid != 0 or info.st_gid != 0 or info.st_mode != mode:
+        raise ValueError()
+
+
+def open_directory():
+    etc = os.open("/etc", DIRECTORY)
+    try:
+        folder = os.open("magpie", DIRECTORY, dir_fd=etc)
+    finally:
+        os.close(etc)
+    check(os.fstat(folder), stat.S_IFDIR | 0o700)
+    fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return folder
+
+
+def read_file(folder):
+    fd = os.open(FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    with os.fdopen(fd, "rb") as src:
+        info = os.fstat(fd)
+        check(info, stat.S_IFREG | 0o600)
+        if info.st_nlink != 1:
+            raise ValueError()
+        data = src.read(8192)
+    if not re.fullmatch(rb"MAGPIE_WEB_KEY=" + KEY.pattern + rb"\n?", data):
+        raise ValueError()
+    return data
+
+
+def replace_file(folder, before, after):
+    # Only 0600 root:root files are accepted. Recreate those exact permissions
+    # in the same locked directory before publishing the new inode.
+    name = ".orbit-" + os.urandom(16).hex()
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                 0o600, dir_fd=folder)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            os.fchown(fd, 0, 0)
+            os.fchmod(fd, 0o600)
+            out.write(after)
+            out.flush()
+            os.fsync(fd)
+        if read_file(folder) != before:
+            raise ValueError()
+        os.replace(name, FILE, src_dir_fd=folder, dst_dir_fd=folder)
+        os.fsync(folder)
+    finally:
+        try:
+            os.unlink(name, dir_fd=folder)
+        except FileNotFoundError:
+            pass
+
+
+def systemctl(*args, timeout):
+    result = subprocess.run(
+        ["/usr/bin/systemctl", "--no-ask-password", *args, "--", UNIT],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+        timeout=timeout, check=True, text=True)
+    return result.stdout
+
+
+def unit_state(timeout=2):
+    result = systemctl("show", "--property=ActiveState,User,EnvironmentFiles",
+                       timeout=timeout)
+    props = dict(line.split("=", 1) for line in result.splitlines())
+    if props.get("User") != "magpie" or props.get("EnvironmentFiles") not in (
+            "/etc/magpie/web.env", "/etc/magpie/web.env (ignore_errors=no)"):
+        raise ValueError()
+    return props["ActiveState"]
+
+
+def ready():
+    # Verify the unauthenticated challenge. Never send a WebKey to a socket.
+    conn = http.client.HTTPConnection("127.0.0.1", 3430, timeout=1)
+    try:
+        if unit_state() != "active":
+            return False
+        conn.request("GET", "/")
+        return conn.getresponse().status == 401
+    except (OSError, http.client.HTTPException, subprocess.SubprocessError):
+        return False
+    finally:
+        conn.close()
+
+
+def restart(recover=False):
+    end = time.monotonic() + 15
+    systemctl("restart" if recover else "try-restart", timeout=15)
+    while time.monotonic() < end:
+        if ready():
+            return
+        time.sleep(0.25)
+    raise TimeoutError()
+
+
+def update(folder, before, key):
+    after = b"MAGPIE_WEB_KEY=" + key + (b"\n" if before.endswith(b"\n") else b"")
+    if after == before:
+        return {"ok": True}
+    state = unit_state()
+    if state not in ("inactive", "failed", "active"):
+        raise ValueError()
+    try:
+        replace_file(folder, before, after)
+        if state == "active":
+            restart()
+        return {"ok": True}
+    except Exception:
+        try:
+            current = read_file(folder)
+            if current == before:
+                return {"error": "failed"}
+            if current != after:
+                return {"error": "manual"}
+            replace_file(folder, after, before)
+            if state == "active":
+                restart(recover=True)
+                return {"error": "restored"}
+            return {"error": "failed"}
+        except Exception:
+            return {"error": "manual"}
+
+
+def handle(request):
+    status = request == {"action": "status"}
+    if not status:
+        if not isinstance(request, dict) or set(request) != {"action", "key"} or request["action"] != "set":
+            raise ValueError()
+        key = request["key"].encode("ascii")
+        if not KEY.fullmatch(key):
+            raise ValueError()
+    folder = open_directory()
+    try:
+        before = read_file(folder)
+        if status:
+            return {"ok": True, "configured": True, "ready": ready()}
+        return update(folder, before, key)
+    finally:
+        os.close(folder)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) != 1 or os.geteuid() != 0:
+            raise ValueError()
+        raw = sys.stdin.buffer.readline(8193)
+        if len(raw) > 8192 or not raw.endswith(b"\n"):
+            raise ValueError()
+        result = handle(json.loads(raw))
+    except Exception:
+        # Never forward parser errors, environment file bytes or command output.
+        result = {"error": "failed"}
+    print(json.dumps(result))
+    sys.exit(0 if result.get("ok") else 1)

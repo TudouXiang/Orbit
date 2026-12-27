@@ -1,0 +1,36 @@
+#!/usr/bin/python3 -IS
+"""Allow only the loopback targets and exact Serve verbs used by Orbit."""
+import os
+import re
+import sys
+
+
+def port(text):
+    return bool(re.fullmatch(r"[1-9][0-9]{0,4}", text)) and int(text) <= 65535 and text != "9780"
+
+
+def validate(args):
+    if len(args) not in (4, 5) or args[:2] != ["serve", "--bg"]:
+        return False
+    prefix, _, remote = args[2].partition("=")
+    if not port(remote):
+        return False
+    if prefix == "--https" and len(args) == 5 and args[3] == "--set-path=/":
+        scheme = "http"
+    elif prefix == "--tcp" and len(args) == 4:
+        scheme = "tcp"
+    else:
+        return False
+    target = args[-1]
+    if target == "off":
+        return True
+    start = scheme + "://127.0.0.1:"
+    return target.startswith(start) and port(target[len(start):])
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if not validate(args):
+        sys.exit("Orbit: rejected Serve operation")
+    executable = "/usr/bin/tailscale"
+    os.execve(executable, [executable, *args], {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root"})

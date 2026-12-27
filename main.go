@@ -1,0 +1,112 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"embed"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"time"
+)
+
+//go:embed web/*
+var assets embed.FS
+
+type Server struct {
+	previewStates snapshotCache
+	activity      activityLog
+	health        healthMonitor
+	jobs          jobManager
+	hub           appHub
+	network       networkCenter
+	fleet         fleetManager
+	activeBridges sync.Map
+	guards        map[int]*bridge
+	desktop       desktopState
+	views         toolViews
+	processes     ProcessManager
+	operator      string
+	keyFile       string
+	writeMu       sync.Mutex
+	configMu      sync.Mutex
+	states        snapshotCache
+	units         snapshotCache
+	file          string
+	port          int
+	config        Config
+	password      string
+	panel         panelLogin
+}
+
+func main() {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	app := &Server{password: os.Getenv("ORBIT_PASSWORD")}
+	flag.IntVar(&app.port, "port", 9780, "HTTP port on 127.0.0.1")
+	flag.StringVar(&app.file, "config", filepath.Join(base, "Orbit", "services.json"), "configuration file")
+	noDesktop := flag.Bool("no-desktop", false, "Disable Windows tray and global hotkey")
+	flag.Parse()
+	os.Unsetenv("ORBIT_PASSWORD")
+	// Start the first CPU measurement while loading the dashboard.
+	go cpuPercent()
+	if err := app.load(); err != nil {
+		log.Fatal(err)
+	}
+	app.panel.elevated = elevated()
+	if app.panel.elevated && !app.loginEnabled() {
+		app.password = rand.Text()
+		fmt.Printf("Elevated mode. Login: orbit   Session password: %s\n", app.password)
+	}
+	app.initOperator()
+	server := http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", app.port), Handler: app.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
+	server.ConnContext = serveConnection
+	ln, err := net.Listen("tcp4", server.Addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("Orbit   http://%s   %s", ln.Addr(), app.file)
+	if !*noDesktop && app.port == 9780 {
+		stopDesktop := app.startDesktop()
+		defer stopDesktop()
+	}
+	app.restoreBridges()
+	defer app.stopSharing()
+	defer app.views.close()
+	defer app.processes.Close()
+	app.startApps()
+	stopHealth := app.startHealth()
+	defer stopHealth()
+	stopJobs := app.startJobs()
+	defer stopJobs()
+	stopNetwork := app.startNetwork()
+	defer stopNetwork()
+	stopFleet := app.startFleet()
+	defer stopFleet()
+	stopExpiry := app.startExpiry()
+	defer stopExpiry()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(ln) }()
+	defer app.startConfiguredTools(ctx)()
+	select {
+	case err := <-done:
+		log.Print(err)
+	case <-ctx.Done():
+		deadline, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		if err := server.Shutdown(deadline); err != nil {
+			log.Print(err)
+		}
+	}
+}

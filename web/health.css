@@ -1,0 +1,164 @@
+.diag-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px 160px 158px;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+}
+.diag-row:hover {
+  background: color-mix(in srgb, var(--violet) 4%, transparent);
+}
+.diag-row time,
+.diag-title small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.diag-case {
+  grid-template-columns: minmax(0, 1fr) 112px 160px 25px;
+}
+.diag-title {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  text-align: left;
+  justify-content: start;
+  align-items: center;
+  color: var(--fg);
+}
+.diag-title > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.diag-title > b {
+  font-weight: 600;
+}
+.diag-title > svg,
+.diag-case > svg {
+  flex: none;
+  color: var(--dim);
+}
+.diag-state {
+  font-size: 13px;
+  color: var(--dim);
+}
+.diag-state.ok {
+  color: var(--green);
+}
+.diag-state.suspect,
+.diag-state.cooldown {
+  color: #d4a063;
+}
+.diag-state.down {
+  color: #df717a;
+}
+.diag-buttons {
+  display: flex;
+  gap: 6px;
+}
+.diag-buttons .lab-button {
+  padding: 7px 10px;
+}
+.diag-find {
+  margin-top: 32px;
+}
+.diag-trace pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.65;
+  max-height: 270px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--input);
+  border-radius: 9px;
+  color: var(--sub);
+}
+.diag-text {
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--fg);
+  padding: 10px;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+  font: inherit;
+  display: block;
+  margin-top: 7px;
+}
+#hardware-check .pair {
+  gap: 20px;
+}
+#hardware-check b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .diag-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .diag-row time {
+    font-size: 12px;
+  }
+  .diag-case > svg {
+    display: none;
+  }
+  .diag-buttons {
+    justify-content: flex-end;
+  }
+  .diag-buttons .lab-button {
+    padding: 6px;
+  }
+  .diag-state {
+    text-align: right;
+  }
+}
+
+.diag-history {
+  margin-top: 20px;
+}
+.diag-keys,
+.diag-time {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.diag-keys span:before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--key);
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.diag-time {
+  justify-content: space-between;
+  color: var(--dim);
+}
+.diag-history svg {
+  display: block;
+  width: 100%;
+  height: 76px;
+  margin: 6px 0;
+}
+
+.diag-history {
+  --diag-memory: #6fbbff;
+}
+[data-wardrobe-surface='light'] .diag-history {
+  --diag-memory: #4551bf;
+}
+
+dialog label[hidden] {
+  display: none !important;
+}
