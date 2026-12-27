@@ -13,6 +13,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $prior = @($env:GOOS, $env:GOARCH, $env:CGO_ENABLED)
 Push-Location -LiteralPath $root
 try {
+    python -B scripts/sync_sources.py --if-needed
+    if ($LASTEXITCODE) { throw 'Orbit source assembly failed' }
     $env:GOOS = 'windows'
     $env:GOARCH = 'amd64'
     $env:CGO_ENABLED = '0'

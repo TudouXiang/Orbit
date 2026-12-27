@@ -2,7 +2,7 @@
 
 ## 代码导航
 
-Orbit 使用单个 Go 模块和内嵌的原生 HTML、CSS、JavaScript。构建只需要 Go 1.26.1 和 go.mod 中的依赖。
+Orbit 使用单个 Go 模块和内嵌的原生 HTML、CSS、JavaScript。首次检出后按[源码同步](docs/sources.md)组装锁定版本的插件，再用 Go 1.26.1 下载 go.mod 中的依赖并构建。
 
 - `main.go` 负责进程启动、后台任务和退出，`config.go` 负责配置模型与原子写入。
 - `routes.go` 处理 HTTP 请求和权限边界，`state.go` 汇总状态快照，`actions.go` 串行处理写操作。
@@ -14,6 +14,7 @@ Orbit 使用单个 Go 模块和内嵌的原生 HTML、CSS、JavaScript。构建�
 ## 本地检查
 
 ```sh
+python -B scripts/sync_sources.py
 go mod verify
 go test -count=1 ./...
 go vet ./...

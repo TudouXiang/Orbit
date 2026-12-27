@@ -29,9 +29,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Assemble pinned inputs and verify their hashes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag') && secrets.ORBIT_SOURCES_READ_TOKEN || '' }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            python -B scripts/sync_sources.py
+          else
+            python -B scripts/sync_sources.py --from-history
+          fi
       - run: go mod download
       - run: go mod verify
       - run: go vet ./...
@@ -77,6 +92,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Assemble pinned inputs and verify their hashes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag') && secrets.ORBIT_SOURCES_READ_TOKEN || '' }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            python -B scripts/sync_sources.py
+          else
+            python -B scripts/sync_sources.py --from-history
+          fi
       - name: Validate release version and target
         id: version
         env:

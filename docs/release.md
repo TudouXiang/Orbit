@@ -2,6 +2,8 @@
 
 [Orbit CI and draft release](../.github/workflows/orbit.yml) 在每次分支推送和拉取请求中分别用 Windows 与 Ubuntu 运行模块校验、`go vet` 和 `go test`。Go 版本从 `go.mod` 读取，当前为 1.26.1。Windows 在发布前编译并测试 Rust 客户端，交给打包步骤嵌入 Windows 单文件。Ubuntu 还检查内嵌脚本语法，并针对快照、服务发现和设备控制运行竞态测试。
 
+CI 与发布任务在构建前[校验分仓源码](sources.md)。
+
 ## 准备 v0.2.0
 
 选择以下任意一种方式。两种方式都先跑完测试，成功后生成未公开的 GitHub Release 草稿。
@@ -39,6 +41,7 @@ if ($null -eq $entry -or (Get-FileHash -LiteralPath .\Orbit-windows-amd64.exe -A
 
 ```bash
 set -euo pipefail
+python3 -B scripts/sync_sources.py
 go mod download
 go mod verify
 go vet ./...

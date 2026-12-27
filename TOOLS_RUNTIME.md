@@ -45,7 +45,7 @@
 | syncthing | [syncthing](https://docs.syncthing.net/users/syncthing.html) | 8384 | 独立设备身份。初始仅回环监听，不共享目录，不启用发现、中继或端口映射。按需在 [配置](https://docs.syncthing.net/users/config.html) 中设置设备地址、同步监听、认证和共享目录。 |
 | beszel | [beszel](https://beszel.dev/guide/hub-installation) | 8090 | 使用 Hub 主程序。创建管理员，按需安装 Agent 并配对。 |
 | filebrowser | [filebrowser](https://github.com/filebrowser/filebrowser) | 18082 | 仅提供独立的 `files` 子目录。当前版本的首次管理员密码在托管日志中，登录后立即更换。 |
-| ai | [ollama](https://docs.ollama.com/cli) | 11434 | 参见 [可选安装与模型接入](deploy/ollama/README.md)。Linux ARM64 独立包保留 `ai/bin/ollama` 与 `ai/lib/ollama`。填写模型名和含 `/v1` 的基础地址，模板不会下载模型。 |
+| ai | [ollama](https://docs.ollama.com/cli) | 11434 | 参见 [可选安装与模型接入](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/ollama/README.md)。Linux ARM64 独立包保留 `ai/bin/ollama` 与 `ai/lib/ollama`。填写模型名和含 `/v1` 的基础地址，模板不会下载模型。 |
 | mihomo | 已有控制器 | 以实际控制端口为准 | 在「网络质量」连接当前 Mihomo 控制器，由 Clash Verge 等原有程序负责核心启停，避免重复占用代理端口。 |
 | healthchecks | 独立服务 | 以部署地址为准 | 在工具连接中配置 [Healthchecks](https://healthchecks.io/docs/) API 地址与只读凭据。心跳地址在「自动化」中单独设置。 |
 

@@ -21,7 +21,7 @@
 
 ## 导入一个免编译插件
 
-在「工作台 → 插件 → 导入」点「填入 Ollama 示例」或选择 [Ollama 模型库](examples/ollama.json)，也可粘贴 JSON。预览会显示版本、只读路径和检查规则。安装后在「自定义」里点「接入」，例如填入本机已有服务的地址 `http://127.0.0.1:11434`。检查只统计模型，不会触发推理。网页入口仍使用连接中的基础地址。
+在「工作台 → 插件 → 导入」点「填入 Ollama 示例」或选择 [Ollama 模型库](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/examples/ollama.json)，也可粘贴 JSON。预览会显示版本、只读路径和检查规则。安装后在「自定义」里点「接入」，例如填入本机已有服务的地址 `http://127.0.0.1:11434`。检查只统计模型，不会触发推理。网页入口仍使用连接中的基础地址。
 
 - 每份清单用 `schema: 1` 和稳定的小写分段标识，例如 `com.ollama.models`。每段以字母开头，可包含小写字母、数字及连字符。版本用三段非负整数，各不超过六位。更新时只改版本与需要变更的字段。
 - 名称、分类、图标和端口沿用网页插件的校验。检查路径相对于本机保存的连接前缀，必须以单个斜杠开始，不接受其他主机、查询、编码转义或目录跳转。清单不能传入账号、脚本、启动命令或请求头。
@@ -64,7 +64,7 @@
 
 ## 开发一个内置插件
 
-在 `orbit` 目录添加 `plugin_<id>.go`。Go 编译时将静态注册的插件一起打包。已有协议实现可参考 `plugin_gatus.go` 和 `plugin_ntfy.go`。一个只检查网页入口的插件可以这样写。
+在 [Orbit-Plugins 的 overlay 目录](https://github.com/TudouXiang/Orbit-Plugins/tree/main/overlay)添加 `plugin_<id>.go`，提交后在 Orbit [更新源码锁定版本](docs/sources.md)。Go 编译时将静态注册的插件一起打包。已有协议实现可参考 `plugin_gatus.go` 和 `plugin_ntfy.go`。一个只检查网页入口的插件可以这样写。
 
 ```go
 package main

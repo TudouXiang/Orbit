@@ -4,13 +4,18 @@ Orbit 是一套本地 Web 面板，应用和前端资源编译进同一个程序
 
 ## 从源码运行
 
-在 Windows 或 Linux 安装 Go 1.26.1 后，在仓库根目录运行以下命令。
+主程序和桌面客户端在本仓库。内置插件在 [Orbit-Plugins](https://github.com/TudouXiang/Orbit-Plugins)，智能分流内核和独立应用在 [SmartClash](https://github.com/TudouXiang/SmartClash)。发行版仍是单文件，无需单独安装这些源码。
+
+从源码构建需要 Git、Python 3.9 及以上和 Go 1.26.1。以有权读取两个私有仓库的账号登录 Git 后，在仓库根目录运行以下命令。
 
 ```sh
+python -B scripts/sync_sources.py
 go mod download
 go test ./...
 go run .
 ```
+
+离线构建、指定本地仓库与锁定版本的说明见[源码同步](docs/sources.md)。
 
 浏览器打开 [127.0.0.1:9780](http://127.0.0.1:9780/)。请使用普通用户运行。Tailscale、系统服务和第三方插件按需配置。项目不包含账号、节点绑定和第三方工具二进制。
 
@@ -60,8 +65,8 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](deploy/lubancat/
 
 在顶栏选择「工作台」。工具、插件、网络、设备、诊断与自动化按需加载。首屏不连接第三方工具。本机控制台没有登录密码时，部分功能会要求选择配置目录的 `operator.key`，验证只在当前标签页保留。
 
-- [插件管理](PLUGINS.md) 里可以启用或停用工具、导入和回退带检查规则的插件、维护网页入口、查看关联实例。可导入 [Ollama 模型库清单](examples/ollama.json) 试用。插件开关控制 Orbit 的集成功能，程序启停单独操作。
-- [本机工具与启停](TOOLS_RUNTIME.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](LOCAL_BINDINGS.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](deploy/healthchecks/README.md) 和 [Ollama](deploy/ollama/README.md)。
+- [插件管理](PLUGINS.md) 里可以启用或停用工具、导入和回退带检查规则的插件、维护网页入口、查看关联实例。可导入 [Ollama 模型库清单](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/examples/ollama.json) 试用。插件开关控制 Orbit 的集成功能，程序启停单独操作。
+- [本机工具与启停](TOOLS_RUNTIME.md) 介绍程序包放置、实例登记、随 Orbit 启动和首次配置。[Windows 已有服务](LOCAL_BINDINGS.md) 介绍如何复用本机的启动方式。可选部署见 [Healthchecks](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/healthchecks/README.md) 和 [Ollama](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/deploy/ollama/README.md)。
 - [工具集成与故障诊断](INTEGRATIONS.md) 包含工具接入说明、服务监测、依赖、自愈、处理笔记和 AI 分析。按 Ctrl+K 输入「接入 Forgejo」或「6767 打不开」，也可从服务行的「…」发起诊断。
 - [Mihomo 控制台](MIHOMO.md) 支持在工作台查看实时流量、选择节点、管理连接和订阅，并核对和修改核心运行参数。
 - [智能分流 SmartClash](SMARTCLASH.md) 支持合并多份订阅、混合地区组和按站点回退。可先离线预演，代理默认关闭。
@@ -143,7 +148,7 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](deploy/lubancat/
 
 默认配置是 Windows 的 `%APPDATA%\Orbit\services.json` 或 Linux 的 `~/.config/Orbit/services.json`（遵循 XDG_CONFIG_HOME）。可用 `-config 路径` 指定其他文件。关闭程序后再备份或编辑配置，同一配置只运行一个实例。首次启动会从已识别的常见服务创建条目，其余可在服务发现添加。
 
-使用 Go 1.26.1，密码处理依赖 `golang.org/x/crypto`。首次构建前执行 `go mod download`。运行 `go test ./...` 和 `go vet ./...`，然后执行 `go build -trimpath -o Orbit.exe .`。交叉编译 ARM64 时设置 `CGO_ENABLED=0`、`GOOS=linux` 和 `GOARCH=arm64`，再执行 `go build -trimpath -o orbit-linux-arm64 .`。
+使用 Go 1.26.1，密码处理依赖 `golang.org/x/crypto`。首次构建前执行 `python -B scripts/sync_sources.py` 和 `go mod download`。运行 `go test ./...` 和 `go vet ./...`，然后执行 `go build -trimpath -o Orbit.exe .`。交叉编译 ARM64 时设置 `CGO_ENABLED=0`、`GOOS=linux` 和 `GOARCH=arm64`，再执行 `go build -trimpath -o orbit-linux-arm64 .`。
 
 自动化测试包含只读的真实监听和系统状态查询。Tailscale 写入采用模拟命令。Linux 集成测试使用临时目录里的替代命令验证启停与挂载流程。交叉编译验证目标平台的构建兼容性，实际设备的启动和共享需独立验证。
 

@@ -21,8 +21,16 @@
 - 订阅和节点凭据在用户数据目录中以本地 JSON 保存。限制访问权限，勿上传或分享。手动改动可恢复上一份配置，移除订阅会清理旧备份。诊断只记录最近的连接情况，清空时也会清除站点记忆和回退缓存。
 - 代理与测速需本机有兼容的 Mihomo。可将可执行文件命名为 `mihomo` 或 `mihomo.exe` 放在服务程序旁，或设 `SMARTCLASH_MIHOMO` 为绝对路径再重启。会启动独立进程，使用回环地址随机端口和独立鉴权，不修改正在运行的 Mihomo 或 Clash Verge 配置。
 
+## 如何看延迟
+
+默认通过所选节点访问 `https://cp.cloudflare.com/generate_204`。SmartClash 调用独立 Mihomo 内核的 `/proxies/{name}/delay`，单次内核超时上限为 5 秒。Mihomo v1.19.35 默认从开始建连计时，到首次 HTTP HEAD 收到响应头结束。使用 HTTPS 时会计入握手时间。设置里的直连超时只影响业务连接的回退。
+
+节点列表显示最近一次成功测得的毫秒数，最近一次失败时会显示「超时」，也可能是其他连接错误。均衡策略在最近延迟上加上抖动和最近最多 12 次采样的失败惩罚。切换客户端做对比时，请统一测速地址、协议和 `unified-delay` 设置。开启统一延迟的客户端可能只计算复用连接后的第二次请求。
+
+延迟只表示收到了回应。用 Mihomo v1.19.35 做本地模拟时，204、403 和 503 都能得到正延迟。判断目标网站能否正常使用还要单独检查 HTTP 状态和实际业务请求。
+
 ## 维护
 
-- `plugin_smartclash.go` 控制插件注册、生命周期和授权。`smartclash/` 按导入、选线、网关和子进程分层。`web/smartclash.js` 和样式按需加载。
+- [Orbit-Plugins 中的注册代码](https://github.com/TudouXiang/Orbit-Plugins/blob/main/overlay/plugin_smartclash.go) 控制插件注册、生命周期和授权。[SmartClash](https://github.com/TudouXiang/SmartClash) 提供内核和按需加载的网页界面。测试前请先[同步源码](docs/sources.md)。
 - `go test ./smartclash/...` 测试离线行为。设置 `SMARTCLASH_TEST_CORE=1` 可加测本机内核对接，使用隔离的本地模拟出口。`go test -race ./smartclash/...` 检查并发。
 - 构建 Orbit 后可运行 `python -B tests/smartclash.py --exe ./Orbit.exe`。加 `--desktop 路径` 同时检查独立版的 SmartClash-Web 程序。

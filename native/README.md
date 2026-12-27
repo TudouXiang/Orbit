@@ -13,7 +13,7 @@
 
 ## 构建和验证
 
-在 64 位 Windows 安装 Go 1.26.1、Rust stable MSVC、Visual Studio C++ Build Tools 和 Windows SDK。在仓库根目录运行
+在 64 位 Windows 安装 Git、Python 3.9 或更高版本、Go 1.26.1、Rust stable MSVC、Visual Studio C++ Build Tools 和 Windows SDK。构建脚本会核对源码摘要，缺少文件或版本变化时从 GitHub [同步源码](../docs/sources.md)。在仓库根目录运行
 
 ```powershell
 .\native\build.ps1
