@@ -103,12 +103,13 @@ func (s *Server) pluginAccounts(ctx context.Context, req pluginAccountRequest) (
 	cfg := s.currentConfig()
 	p := cfg.Programs[req.Managed]
 	id := managedToolID(p)
+	spec, _ := launchSpec(id)
 	root := s.toolsRoot()
 	if req.Managed == "" || root == "" || !validPort(req.Port) || req.Port == s.port ||
-		(id != "filebrowser" && id != "ntfy") ||
+		spec.accounts == nil ||
 		p.Dir != filepath.Join(root, "data", id, strconv.Itoa(req.Port)) ||
 		!slices.ContainsFunc(cfg.Services, func(v Service) bool { return v.Port == req.Port && v.Managed == req.Managed }) {
-		return view, errors.New("请选择已登记的 File Browser 或 ntfy 托管实例并刷新")
+		return view, errors.New("请选择支持账号管理的托管实例并刷新")
 	}
 	if !s.hub.pinPlugin(id) {
 		return view, errors.New("请先启用插件")
@@ -147,12 +148,15 @@ func (s *Server) pluginAccounts(ctx context.Context, req pluginAccountRequest) (
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	cli := accountCLI{ctx: ctx, program: p, env: env}
-	if id == "filebrowser" {
-		err = cli.fileAccounts(req, &view)
-	} else {
-		err = cli.ntfyAccounts(req, &view)
-	}
+	err = spec.accounts(cli, req, &view)
 	return view, err
+}
+
+func accountKind(id string) string {
+	if rt := builtinPlugins[id].local; rt != nil {
+		return rt.accountKind
+	}
+	return ""
 }
 
 // Validate against the live native listing, including on every write.
@@ -170,13 +174,13 @@ func (req pluginAccountRequest) validate(view pluginAccountView) (int, error) {
 		return -1, errors.New("用户名限 1 至 64 个英文字母、数字、下划线或短横线，不能以短横线开头")
 	}
 	if req.Action == "access" {
-		if view.ID != "ntfy" || index < 0 || view.Users[index].Admin || !accountTopic.MatchString(req.Topic) ||
+		if accountKind(view.ID) != "topics" || index < 0 || view.Users[index].Admin || !accountTopic.MatchString(req.Topic) ||
 			!slices.Contains([]string{"read-write", "read-only", "write-only", "deny", "reset"}, req.Access) {
 			return -1, errors.New("请选择普通用户或 everyone，填写有效的主题和权限")
 		}
 		return index, nil
 	}
-	if view.ID == "ntfy" && req.Username == "everyone" {
+	if accountKind(view.ID) == "topics" && req.Username == "everyone" {
 		return -1, errors.New("everyone 代表匿名访问，只能调整主题权限")
 	}
 	switch req.Action {
@@ -212,7 +216,7 @@ func (req pluginAccountRequest) unchanged(view pluginAccountView, index int) boo
 		return false
 	}
 	u := view.Users[index]
-	return *req.Admin == u.Admin && (view.ID != "filebrowser" || req.Permissions == nil || *req.Permissions == u.Permissions)
+	return *req.Admin == u.Admin && (accountKind(view.ID) != "files" || req.Permissions == nil || *req.Permissions == u.Permissions)
 }
 
 type accountCLI struct {

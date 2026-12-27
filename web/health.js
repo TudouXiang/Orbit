@@ -96,14 +96,15 @@ const health = (() => {
     root = el
     ctrl = new AbortController()
     root.innerHTML =
-      '<div class="lab-tools">' +
+      '<div class="lab-tools diag-tools">' +
       button('inspect', '诊断服务', 'search') +
       button('host', '硬件与内核', 'cpu') +
+      button('library', '故障知识库', 'database') +
       '<span class="lab-space"></span>' +
       button('new', '添加监测', 'plus', 'primary') +
       '</div><div class="diag-watch"></div><div class="lab-tools diag-find"><label class="lab-search">' +
       icon('search', 17) +
-      '<input type="search" aria-label="搜索故障" placeholder="搜索故障、端口或服务"></label><select aria-label="故障筛选"><option value="">全部记录</option><option value="active">尚未恢复</option><option value="noted">知识库</option></select></div><div class="diag-cases"></div>'
+      '<input type="search" aria-label="搜索故障" placeholder="搜索故障、端口或服务"></label><select aria-label="故障筛选"><option value="">全部记录</option><option value="active">尚未恢复</option><option value="noted">有笔记或分析</option></select></div><div class="diag-cases"></div>'
     root.querySelector('input').value = queryText
     root.querySelector('select').value = filter
     root.querySelector('input').oninput = (e) => {
@@ -208,7 +209,7 @@ const health = (() => {
         words.every((t) => [c.label, c.port, c.cause, c.closed].join(' ').toLowerCase().includes(t)),
     )
     root.querySelector('.diag-cases').innerHTML =
-      heading(filter === 'noted' ? '故障知识库' : '故障时间线', list.length) +
+      heading(filter === 'noted' ? '笔记与分析' : '故障时间线', list.length) +
       (list.length
         ? list
             .map(
@@ -247,6 +248,7 @@ const health = (() => {
     const w = model.rules?.find((x) => x.id === b.closest('[data-rule]')?.dataset.rule)
     const act = b.dataset.health
     if (act === 'host') return hardware()
+    if (act === 'library') return library()
     if (act === 'inspect') return choose()
     if (act === 'new') return edit()
     if (act === 'case') return details(b.dataset.case)
@@ -442,9 +444,122 @@ const health = (() => {
       if (modal.open) modal.querySelector('.form-error').textContent = e.message
     }
   }
-  function details(id) {
+
+  function snapshots(points) {
+    if (!points?.length) return ''
+    const rows = points.map((p) => {
+      const cells = ['cpu', 'memory', 'disk']
+        .map((key) => '<td>' + Math.round(p[key]) + '%</td>')
+        .join('')
+      return (
+        '<tr><th scope="row">' + esc(p.stage) + '<time>' + time(p.at) + '</time></th>' +
+        cells + '</tr>'
+      )
+    })
+    return (
+      '<table class="diag-shots"><thead><tr><th>故障快照</th><th>CPU</th><th>内存</th><th>磁盘</th></tr></thead><tbody>' +
+      rows.join('') + '</tbody></table>'
+    )
+  }
+  function pastGuides(items) {
+    if (!items?.length) return ''
+    return (
+      heading('同一故障的已验证方案', items.length) +
+      items.map((g, i) =>
+        '<details class="diag-trace diag-match"' + (i === 0 ? ' open' : '') + '><summary>' +
+        time(g.updated) + ' 更新</summary><pre>' + esc(g.text) + '</pre>' +
+        button('reuse', '引用到笔记', 'copy') + '</details>',
+      ).join('')
+    )
+  }
+  const subject = (c) => c.label + (c.port ? ' · ' + c.port : '')
+  function library(query = '') {
     return programs.access(async () => {
-      const { item: c, similar, prompt } = await api('health/case?id=' + encodeURIComponent(id))
+      const data = await api('health/library')
+      const items = data.items || []
+      popup(
+        '故障知识库',
+        notice('只收录手动确认的修复步骤。删除故障记录后，方案仍会保留。') +
+          (items.length
+            ? '<label class="lab-search">' + icon('search', 16) +
+              '<input type="search" aria-label="搜索方案" placeholder="搜索服务、端口、原因或修复步骤"></label>'
+            : '') +
+          '<div class="diag-library"></div>',
+      )
+      const list = modal.querySelector('.diag-library')
+      const input = modal.querySelector('input')
+      const index = items.map((g) => [subject(g), g.cause, g.text].join(' ').toLowerCase())
+      const paint = () => {
+        const words = query.trim().toLowerCase().split(/\s+/)
+        const rows = []
+        items.forEach((g, i) => {
+          if (!words.every((word) => index[i].includes(word))) return
+          rows.push(
+            '<button type="button" class="diag-title" data-index="' + i + '"><span><b>' +
+              esc(subject(g)) + '</b><small>' + esc(g.cause) + '</small><small>' +
+              time(g.updated) + ' 更新</small></span>' + icon('edit', 16) + '</button>',
+          )
+        })
+        list.innerHTML =
+          heading(query ? '匹配方案' : '已收录', rows.length + ' / ' + data.limit) +
+          (rows.join('') || notice(items.length ? '没有匹配的方案。' : '在已恢复的故障详情中点击「收录方案」即可添加。'))
+      }
+      if (input) {
+        input.value = query
+        input.oninput = () => {
+          query = input.value
+          paint()
+        }
+      }
+      list.onclick = (e) => {
+        const b = e.target.closest('[data-index]')
+        if (b) guideEditor(items[b.dataset.index], true, () => library(query))
+      }
+      paint()
+      modal.scrollTop = 0
+    })
+  }
+  function guideEditor(g, saved, back) {
+    const change = (op, text) => programs.access(async () => {
+      const form = modal.querySelector('form')
+      await api('health', { op, id: g.id, text, confirm: true })
+      if (!form.isConnected || !modal.open) return
+      toast(op === 'guide' ? '已保存到故障知识库' : '已从知识库移除')
+      await back()
+    })
+    const onCancel = (fn) => {
+      const cancel = modal.querySelector('.dialogActions [data-do=close]')
+      delete cancel.dataset.do
+      cancel.onclick = fn
+    }
+    popup(
+      saved ? '编辑修复方案' : '收录修复方案',
+      notice(subject(g) + ' · ' + g.cause) +
+        '<label>已验证的修复步骤<textarea class="diag-text" required name="steps" rows="6" maxlength="5000" placeholder="写下实际解决方法和验证结果">' +
+        esc(g.text) + '</textarea></label>' +
+        notice('请删除密码、密钥等敏感信息。保存后会在相同服务、端口和原因的故障中提示，需手动操作。') +
+        (saved ? '<div class="lab-foot">' + button('forget', '移除方案', 'trash') + '</div>' : ''),
+      '确认收录',
+      (f) => change('guide', f.get('steps')),
+    )
+    modal.scrollTop = 0
+    onCancel(back)
+    if (!saved) return
+    modal.querySelector('[data-health=forget]').onclick = () => {
+      const text = modal.querySelector('[name=steps]').value
+      popup(
+        '移除修复方案',
+        notice('将从知识库移除「' + subject(g) + '」的这条方案，保留原始故障和处理笔记。'),
+        '确认移除',
+        () => change('remove-guide'),
+        true,
+      )
+      onCancel(() => guideEditor({ ...g, text }, true, back))
+    }
+  }
+  function details(id, draft) {
+    return programs.access(async () => {
+      const { item: c, similar, prompt, guide, suggestions } = await api('health/case?id=' + encodeURIComponent(id))
       const samples = c.samples?.map(
         (s) =>
           time(s.at) +
@@ -458,11 +573,13 @@ const health = (() => {
       )
       const prev = (similar || []).map((row) => row.when + ' · ' + row.note)
       popup(
-        c.label + (c.port ? ' · ' + c.port : ''),
+        subject(c),
         pair('首次记录', time(c.at)) +
           pair(c.closed || '处理中', time(c.end)) +
           notice(c.cause) +
-          notice(c.hints.join(' ')) +
+          notice(c.hints?.join(' ')) +
+          pastGuides(suggestions) +
+          snapshots(c.milestones) +
           chart(c.samples, c.at) +
           notes('资源变化', samples) +
           notes('日志片段', c.evidence) +
@@ -474,12 +591,15 @@ const health = (() => {
               '</pre></details>'
             : '') +
           '<label>处理记录<textarea class="diag-text" name="note" rows="3" maxlength="5000" placeholder="实际原因、处理方法与验证结果">' +
-          esc(c.note) +
+          esc(draft ?? c.note) +
           '</textarea></label><div class="lab-foot">' +
           button('ai', '分析故障', 'orbit') +
+          (guide || (c.end && c.closed === '已恢复')
+            ? button('guide', guide ? '编辑方案' : '收录方案', 'check')
+            : '') +
           (c.end ? button('delete', '删除记录', 'trash') : '') +
           '</div>',
-        '保存到知识库',
+        '保存笔记',
         (f) =>
           programs.access(async () => {
             await api('health', { op: 'note', id, text: f.get('note') })
@@ -488,13 +608,28 @@ const health = (() => {
             await refresh()
           }),
       )
+      modal.scrollTop = 0
+      const note = modal.querySelector('[name=note]')
+      modal.querySelectorAll('[data-health=reuse]').forEach((b, i) => {
+        b.onclick = () => {
+          const text = [note.value, suggestions[i].text].filter(Boolean).join('\n')
+          if (text.length > note.maxLength) return toast('超过笔记字数限制，请选取需要的内容。', true)
+          note.value = text
+          b.disabled = true
+          note.focus()
+          note.setSelectionRange(text.length, text.length)
+        }
+      })
+      const save = modal.querySelector('[data-health=guide]')
+      if (save) save.onclick = () =>
+        guideEditor(guide || { ...c, text: note.value }, !!guide, () => details(id, note.value))
       modal.querySelector('[data-health=ai]').onclick = () => analyze(c, prompt)
       const del = modal.querySelector('[data-health=delete]')
       if (del)
         del.onclick = () =>
           popup(
             '删除故障记录',
-            notice('将同时删除本次日志、分析和处理笔记。'),
+            notice('将同时删除本次日志、分析和处理笔记。' + (guide ? '已收录方案会保留。' : '')),
             '确认删除',
             () =>
               programs.access(async () => {

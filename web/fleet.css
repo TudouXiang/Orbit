@@ -386,7 +386,10 @@ dialog:has(.fleet-form) {
 .fleet-serve .fleet-url,
 .fleet-serve code {
   color: var(--text);
-  font: 13px/1.65 ui-monospace, Consolas, monospace;
+  font:
+    13px/1.65 ui-monospace,
+    Consolas,
+    monospace;
   user-select: all;
 }
 .fleet-serve-buttons button:disabled,
@@ -521,6 +524,129 @@ dialog:has(.fleet-serve) .dialogActions button:disabled {
     gap: 8px;
   }
   .fleet-form input {
+    padding: 0 8px;
+  }
+}
+
+/* Device switcher and compact service rows share the workbench surface. */
+.fleet-nodes {
+  padding-bottom: 21px;
+  min-width: 0;
+}
+.fleet-node-picker,
+.fleet-node-options,
+.fleet-node-usage,
+.fleet-node-address {
+  display: flex;
+  align-items: center;
+  gap: 6px 18px;
+  min-width: 0;
+}
+.fleet-node-picker,
+.fleet-node-address {
+  justify-content: space-between;
+}
+.fleet-node-picker {
+  border-bottom: 1px solid var(--line);
+}
+.fleet-node-options {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.fleet-node-options button {
+  height: 43px;
+  flex: none;
+  gap: 8px;
+  color: var(--sub);
+  padding: 0 3px;
+  font-size: 14px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  transition:
+    border-color 0.18s,
+    color 0.18s;
+}
+.fleet-node-options button[aria-pressed='true'] {
+  border-bottom-color: var(--fleet-accent);
+  color: var(--fg);
+}
+.fleet-node-options i {
+  width: 6px;
+  height: 6px;
+  background: var(--dim);
+  border-radius: 50%;
+}
+.fleet-node-options .is-up {
+  background: var(--green);
+}
+.fleet-node-usage,
+.fleet-node-address {
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fleet-node-address {
+  margin-top: 12px;
+}
+.fleet-node-usage {
+  margin: 16px 0;
+}
+.fleet-node-usage strong {
+  color: var(--fg);
+  font-weight: 550;
+  font-size: 15px;
+}
+.fleet-node-usage time {
+  margin-left: auto;
+  color: var(--dim);
+}
+.fleet-svc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(60px, 14%) minmax(70px, 25%) 122px;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.fleet-svc strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.fleet-svc small {
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  font-size: 13px;
+}
+.fleet-svc .fleet-buttons button {
+  padding: 0 10px;
+}
+@media (max-width: 610px) {
+  .fleet-node-usage time {
+    margin-left: 0;
+  }
+  .fleet-svc {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    min-height: 62px;
+  }
+  .fleet-svc small {
+    grid-row: 2;
+  }
+  .fleet-svc .fleet-status {
+    grid-row: 1;
+    grid-column: 2;
+    text-align: right;
+  }
+  .fleet-svc .fleet-buttons {
+    justify-content: flex-end;
+  }
+  .fleet-svc .fleet-buttons button {
     padding: 0 8px;
   }
 }

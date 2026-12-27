@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -20,7 +21,11 @@ import (
 //go:embed web/*
 var assets embed.FS
 
+var buildVersion = "dev"
+
 type Server struct {
+	updateStop    context.CancelFunc
+	updatePending atomic.Bool
 	previewStates snapshotCache
 	activity      activityLog
 	health        healthMonitor
@@ -47,6 +52,15 @@ type Server struct {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "-check-plugin" {
+		if err := checkExtensionFile(os.Args[2]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if handleUpdateWorker() {
+		return
+	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
@@ -70,6 +84,7 @@ func main() {
 	app.initOperator()
 	server := http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", app.port), Handler: app.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	server.ConnContext = serveConnection
+	server.RegisterOnShutdown(app.states.stopStreams)
 	ln, err := net.Listen("tcp4", server.Addr)
 	if err != nil {
 		log.Fatal(err)
@@ -80,7 +95,7 @@ func main() {
 		defer stopDesktop()
 	}
 	app.restoreBridges()
-	defer app.stopSharing()
+	defer app.finishSharing()
 	defer app.views.close()
 	defer app.processes.Close()
 	app.startApps()
@@ -95,6 +110,7 @@ func main() {
 	stopExpiry := app.startExpiry()
 	defer stopExpiry()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	app.updateStop = stop
 	defer stop()
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(ln) }()

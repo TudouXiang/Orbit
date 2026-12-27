@@ -1,6 +1,8 @@
 """Plugin UI regression. Runs in a disposable config, no system control or external requests."""
 from pathlib import Path
 import argparse
+import re
+import json
 import os
 import shutil
 import socket
@@ -70,6 +72,40 @@ def test(browser, base, auth, config, tools):
     p.click('dialog [data-pl=delete]')
     p.click('dialog [type=submit]')
     expect(p.locator('.pl-row')).to_have_count(0)
+    example = Path(__file__).resolve().parents[1] / 'examples/ollama.json'
+    p.click('[data-pl=import]')
+    p.click('dialog [data-pl=sample]')
+    expect(p.locator('dialog textarea')).to_have_value(re.compile(r'com\.ollama\.models'))
+    p.fill('dialog textarea','')
+    p.set_input_files('dialog input[type=file]', example)
+    p.click('dialog [type=submit]')
+    expect(p.locator('dialog .pl-rule')).to_contain_text('/api/tags')
+    p.click('dialog [type=submit]')
+    expect(p.locator('.pl-version')).to_have_text('v1.0.0')
+    p.click('.pl-name')
+    with p.expect_download() as download:
+        p.click('dialog [data-pl=export]')
+    data = json.loads(download.value.path().read_text('utf-8'))
+    assert data == json.loads(example.read_text('utf-8'))
+    data['version']='1.1.0'
+    data['probe']={'adapter':'http','path':'/health'}
+    p.click('dialog [data-pl=upgrade]')
+    p.fill('dialog textarea',json.dumps(data))
+    p.click('dialog [type=submit]')
+    expect(p.locator('dialog .pl-rule')).to_have_count(2)
+    p.click('dialog [type=submit]')
+    expect(p.locator('.pl-version')).to_have_text('v1.1.0')
+    p.click('.pl-name')
+    p.click('dialog [data-pl=rollback]')
+    p.click('dialog [type=submit]')
+    expect(p.locator('.pl-version')).to_have_text('v1.0.0')
+    p.click('.pl-name')
+    p.click('dialog [data-pl=delete]')
+    p.click('dialog [type=submit]')
+    expect(p.locator('.pl-row')).to_have_count(0)
+    p.click('[data-pl=history]')
+    expect(p.locator('.pl-history')).to_contain_text('回退')
+    p.keyboard.press('Escape')
     if tools:
         with socket.socket() as sock:
             sock.bind(('127.0.0.1',0))

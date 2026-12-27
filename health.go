@@ -39,26 +39,31 @@ type healthReading struct {
 	State   string `json:"state"`
 	Trouble string `json:"trouble,omitempty"`
 	Streak  int    `json:"streak"`
+	// Keep these only in memory until two consecutive checks agree.
+	point  vitalPoint
+	before vitalPoint
 }
 type incident struct {
-	ID       string       `json:"id"`
-	Rule     string       `json:"rule"`
-	Label    string       `json:"label"`
-	Port     int          `json:"port"`
-	At       int64        `json:"at"`
-	End      int64        `json:"end,omitempty"`
-	Closed   string       `json:"closed,omitempty"`
-	Cause    string       `json:"cause"`
-	Hints    []string     `json:"hints"`
-	Samples  []vitalPoint `json:"samples"`
-	Evidence []string     `json:"evidence,omitempty"`
-	Actions  []string     `json:"actions,omitempty"`
-	Note     string       `json:"note,omitempty"`
-	Analysis string       `json:"analysis,omitempty"`
+	ID         string            `json:"id"`
+	Rule       string            `json:"rule"`
+	Label      string            `json:"label"`
+	Port       int               `json:"port"`
+	At         int64             `json:"at"`
+	End        int64             `json:"end,omitempty"`
+	Closed     string            `json:"closed,omitempty"`
+	Cause      string            `json:"cause"`
+	Hints      []string          `json:"hints"`
+	Samples    []vitalPoint      `json:"samples"`
+	Milestones []healthMilestone `json:"milestones,omitempty"`
+	Evidence   []string          `json:"evidence,omitempty"`
+	Actions    []string          `json:"actions,omitempty"`
+	Note       string            `json:"note,omitempty"`
+	Analysis   string            `json:"analysis,omitempty"`
 }
 type healthBook struct {
-	Rules []watchRule `json:"rules"`
-	Cases []incident  `json:"cases"`
+	Rules  []watchRule   `json:"rules"`
+	Cases  []incident    `json:"cases"`
+	Guides []healthGuide `json:"guides,omitempty"`
 }
 type healthMonitor struct {
 	mu       sync.Mutex
@@ -70,6 +75,7 @@ type healthMonitor struct {
 	samples  []vitalPoint
 	readings map[string]healthReading
 	summary  snapshotCache
+	library  snapshotCache
 	recover  func(Action) error
 	evidence func(context.Context, string, time.Time) []string
 	dial     func(context.Context, int) bool
@@ -152,10 +158,20 @@ func (d *healthMonitor) save() error {
 	return nil
 }
 func (d *healthMonitor) rule(id string) int {
-	return slices.IndexFunc(d.book.Rules, func(r watchRule) bool { return id == r.ID })
+	for i := range d.book.Rules {
+		if d.book.Rules[i].ID == id {
+			return i
+		}
+	}
+	return -1
 }
 func (d *healthMonitor) findCase(id string) int {
-	return slices.IndexFunc(d.book.Cases, func(c incident) bool { return id == c.ID })
+	for i := range d.book.Cases {
+		if d.book.Cases[i].ID == id {
+			return i
+		}
+	}
+	return -1
 }
 func (d *healthMonitor) closeCase(id string, now int64, why string) bool {
 	for i := range d.book.Cases {
@@ -278,7 +294,7 @@ func (s *Server) changeRule(r watchRule, op string) (string, error) {
 		r.Attempts = nil
 		r.Paused = false
 	}
-	old := healthBook{slices.Clone(d.book.Rules), slices.Clone(d.book.Cases)}
+	old := healthBook{Rules: slices.Clone(d.book.Rules), Cases: slices.Clone(d.book.Cases), Guides: d.book.Guides}
 	if idx >= 0 {
 		prev := d.book.Rules[idx]
 		delete(d.readings, prev.ID)
@@ -340,7 +356,7 @@ type watchTask struct {
 	open, after, heal, recovered bool
 }
 
-func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bool) {
+func (d *healthMonitor) evaluate(check watchCheck, point vitalPoint) (watchTask, bool) {
 	r := check.rule
 	task := watchTask{rule: r}
 	idx := d.rule(r.ID)
@@ -348,11 +364,16 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 		return task, false
 	}
 	current := &d.book.Rules[idx]
-	at := now.Unix()
+	at := point.At
 	prior := d.readings[r.ID]
-	next := healthReading{At: at, State: "ok"}
+	next := healthReading{At: at, State: "ok", point: point}
 	if check.reason == "" {
 		d.readings[r.ID] = next
+		// An earlier green probe already reconciled any open case. An empty
+		// prior reading after a restart must still reconcile persisted cases.
+		if prior.State == "ok" {
+			return task, false
+		}
 		for i := range d.book.Cases {
 			c := &d.book.Cases[i]
 			if c.Rule == r.ID && c.End == 0 {
@@ -361,11 +382,15 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 				task.recovered = true
 				task.after = true
 				task.id = c.ID
-				c.Samples = append(c.Samples, d.samples[len(d.samples)-1])
+				c.Samples = append(c.Samples, next.point)
+				c.capture("恢复正常", next.point)
 				return task, true
 			}
 		}
 		return task, false
+	}
+	if prior.State == "ok" {
+		next.before = prior.point
 	}
 	next.Streak = 1
 	if prior.Trouble == check.reason || prior.State == "cooldown" && check.reason == portUnreachable {
@@ -381,7 +406,13 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 		return task, false
 	}
 	dirty := false
-	i := slices.IndexFunc(d.book.Cases, func(v incident) bool { return v.Rule == r.ID && v.End == 0 })
+	i := -1
+	for j := range d.book.Cases {
+		if d.book.Cases[j].Rule == r.ID && d.book.Cases[j].End == 0 {
+			i = j
+			break
+		}
+	}
 	if i >= 0 && d.book.Cases[i].Cause != check.reason {
 		d.closeCase(r.ID, at, "故障原因已改变")
 		i = -1
@@ -398,10 +429,13 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 		case r.Service.Unit != "":
 			hints[0] = "核对系统服务是否已经启动，并检查系统错误日志。"
 		}
-		if p := d.samples[len(d.samples)-1]; p.Disk >= 90 || p.Memory >= 90 {
+		if p := next.point; p.Disk >= 90 || p.Memory >= 90 {
 			hints = append(hints, "磁盘或内存使用率已达到 90%，请核对剩余空间和近期资源变化。")
 		}
 		c := incident{ID: rand.Text(), Rule: r.ID, Port: r.Service.Port, Label: r.Service.Name, At: at, Cause: check.reason, Hints: hints, Samples: slices.Clone(d.samples)}
+		c.capture("异常前", prior.before)
+		c.capture("首次异常", prior.point)
+		c.capture("确认异常", next.point)
 		d.book.Cases = append([]incident{c}, d.book.Cases...)
 		if len(d.book.Cases) > 80 {
 			for j := len(d.book.Cases) - 1; j >= 0; j-- {
@@ -417,10 +451,11 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 	}
 	c := &d.book.Cases[i]
 	task.id = c.ID
-	if next.Streak == 4 && !task.open {
+	if next.Streak == 4 && !task.open && !slices.ContainsFunc(c.Milestones, func(m healthMilestone) bool { return m.Stage == "持续异常" }) {
 		task.after = true
 		dirty = true
-		c.Samples = append(c.Samples, d.samples[len(d.samples)-1])
+		c.Samples = append(c.Samples, next.point)
+		c.capture("持续异常", next.point)
 	}
 	if r.Resource != "" || next.Streak < 3 || check.blocked || !current.Heal || d.warning != "" {
 		return task, dirty
@@ -438,7 +473,7 @@ func (d *healthMonitor) evaluate(check watchCheck, now time.Time) (watchTask, bo
 	}
 	task.heal = true
 	current.Attempts = append(a, at)
-	c.Actions = append(c.Actions, now.Format("15:04:05")+" · 已安排恢复")
+	c.Actions = append(c.Actions, time.Unix(at, 0).Format("15:04:05")+" · 已安排恢复")
 	return task, true
 }
 
@@ -534,7 +569,7 @@ func (s *Server) healthTick(ctx context.Context, now time.Time) {
 	d.mu.Lock()
 	d.record(p)
 	for _, check := range checks {
-		if t, changed := d.evaluate(check, now); changed {
+		if t, changed := d.evaluate(check, p); changed {
 			tasks = append(tasks, t)
 		}
 	}

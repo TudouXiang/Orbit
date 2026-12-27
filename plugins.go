@@ -31,12 +31,17 @@ type pluginManifest struct {
 }
 
 type pluginConfig struct {
-	Version  int              `json:"version"`
-	Disabled map[string]bool  `json:"disabled"`
-	Custom   []pluginManifest `json:"custom"`
+	Packages map[string]extensionRecord `json:"packages,omitempty"`
+	Events   []pluginEvent              `json:"events,omitempty"`
+	Version  int                        `json:"version"`
+	Disabled map[string]bool            `json:"disabled"`
+	Custom   []pluginManifest           `json:"custom"`
 }
 
 type pluginEntry struct {
+	Capabilities []string          `json:"capabilities"`
+	Package      *extensionPackage `json:"package,omitempty"`
+	Previous     *extensionPackage `json:"previous,omitempty"`
 	appType
 	Enabled     bool `json:"enabled"`
 	Recommended bool `json:"recommended"`
@@ -46,12 +51,14 @@ type pluginEntry struct {
 }
 
 type pluginView struct {
+	Events   []pluginEvent `json:"events,omitempty"`
 	Plugins  []pluginEntry `json:"plugins"`
 	ReadOnly bool          `json:"readOnly"`
 	ID       string        `json:"id,omitempty"`
 }
 
 type pluginState struct {
+	inputs       map[string]pluginInputs
 	file         string
 	config       pluginConfig
 	custom       map[string]appType
@@ -92,7 +99,7 @@ func (c pluginConfig) valid() bool {
 		}
 		ids[m.ID], names[name] = true, true
 	}
-	return true
+	return c.validPackages()
 }
 
 func (p *pluginState) load(file string) {
@@ -119,15 +126,22 @@ func (p *pluginState) load(file string) {
 func (p *pluginState) publish(c pluginConfig) {
 	p.config = c
 	p.custom = make(map[string]appType, len(c.Custom))
+	p.inputs = make(map[string]pluginInputs)
 	active := make([]appType, 0, len(catalog)+len(c.Custom))
 	for _, t := range catalog {
 		if !c.Disabled[t.ID] {
 			active = append(active, t)
+			if form := builtinPlugins[t.ID].inputs; form != (pluginInputs{}) {
+				p.inputs[t.ID] = form
+			}
 		}
 	}
 	p.builtinCount = len(active)
 	for _, m := range c.Custom {
 		t := m.descriptor()
+		if r, ok := c.Packages[m.ID]; ok {
+			t.Read = r.Current.Probe.Path
+		}
 		p.custom[m.ID] = t
 		if !c.Disabled[m.ID] {
 			active = append(active, t)
@@ -198,13 +212,19 @@ func (s *Server) pluginView(id string) pluginView {
 	if data.Controller.Port != 0 {
 		counts["mihomo"] = 1
 	}
-	view := pluginView{Plugins: make([]pluginEntry, 0, len(pluginOrder)+len(p.custom)), ReadOnly: p.readOnly, ID: id}
+	view := pluginView{Events: p.config.Events, Plugins: make([]pluginEntry, 0, len(pluginOrder)+len(p.custom)), ReadOnly: p.readOnly, ID: id}
 	for _, key := range pluginOrder {
 		b := builtinPlugins[key]
-		view.Plugins = append(view.Plugins, pluginEntry{appType: b.appType, Enabled: p.enabled(key), Recommended: b.recommended, Native: b.native, Connections: counts[key]})
+		view.Plugins = append(view.Plugins, pluginEntry{appType: b.appType, Capabilities: pluginCapabilities(b), Enabled: p.enabled(key), Recommended: b.recommended, Native: b.native, Connections: counts[key]})
 	}
 	for _, m := range p.config.Custom {
-		view.Plugins = append(view.Plugins, pluginEntry{appType: m.descriptor(), Enabled: p.enabled(m.ID), Custom: true, Connections: counts[m.ID]})
+		entry := pluginEntry{appType: p.custom[m.ID], Capabilities: []string{"web"}, Enabled: p.enabled(m.ID), Custom: true, Connections: counts[m.ID]}
+		if r, ok := p.config.Packages[m.ID]; ok {
+			entry.Package = &r.Current
+			entry.Previous = r.Previous
+			entry.Capabilities = append(entry.Capabilities, "probe")
+		}
+		view.Plugins = append(view.Plugins, entry)
 	}
 	return view
 }
@@ -236,8 +256,20 @@ func (s *Server) updatePlugins(change any) (string, error) {
 	next := p.config
 	next.Disabled = maps.Clone(next.Disabled)
 	next.Custom = slices.Clone(next.Custom)
-	var id string
+	next.Packages = maps.Clone(next.Packages)
+	var id, action, name, version string
 	switch a := change.(type) {
+	case extensionInstall:
+		var err error
+		id, action, err = next.install(a)
+		if err != nil {
+			return "", err
+		}
+	case extensionRollback:
+		id, action = a.ID, "回退"
+		if err := next.rollback(a); err != nil {
+			return "", err
+		}
 	case pluginToggle:
 		id = a.ID
 		if a.Enabled == nil || !p.known(id) {
@@ -247,11 +279,13 @@ func (s *Server) updatePlugins(change any) (string, error) {
 			return id, nil
 		}
 		if *a.Enabled {
+			action = "启用"
 			delete(next.Disabled, id)
 		} else {
 			if p.running[id] != 0 {
 				return "", errors.New("插件正在执行操作，请稍后再试")
 			}
+			action = "停用"
 			next.Disabled[id] = true
 		}
 	case pluginManifest:
@@ -267,6 +301,7 @@ func (s *Server) updatePlugins(change any) (string, error) {
 			if len(next.Custom) >= 64 {
 				return "", errors.New("最多添加 64 个自定义插件")
 			}
+			action = "新建"
 			a.ID = "web-" + strings.ToLower(rand.Text())
 			next.Custom = append(next.Custom, a)
 		} else {
@@ -274,6 +309,10 @@ func (s *Server) updatePlugins(change any) (string, error) {
 			if i < 0 {
 				return "", errors.New("仅可修改现有自定义插件")
 			}
+			if _, packaged := next.Packages[a.ID]; packaged {
+				return "", errors.New("请用新版本清单更新插件")
+			}
+			action = "编辑"
 			next.Custom[i] = a
 		}
 		id = a.ID
@@ -286,11 +325,17 @@ func (s *Server) updatePlugins(change any) (string, error) {
 		if h.readOnly || p.running[id] != 0 || slices.ContainsFunc(h.items, func(c connection) bool { return c.Kind == id }) {
 			return "", errors.New("请先检查工具配置并移除该插件的连接")
 		}
+		action, name, version = "删除", next.Custom[i].Name, next.Packages[id].Current.Version
+		delete(next.Packages, id)
 		next.Custom = slices.Delete(next.Custom, i, i+1)
 		delete(next.Disabled, id)
 	default:
 		return "", errors.New("无效插件操作")
 	}
+	if p.running[id] != 0 {
+		return "", errors.New("插件正在执行操作，请稍后再试")
+	}
+	next.record(id, action, name, version)
 	if !next.valid() {
 		return "", errors.New("请检查插件名称、图标、分类和端口，名称不能重复")
 	}
@@ -312,6 +357,11 @@ func (s *Server) pluginsAPI(w http.ResponseWriter, r *http.Request) {
 	if !s.operatorOnly(w, r) {
 		return
 	}
+	if r.URL.Path == "/api/plugins/example" && r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(exampleExtension)
+		return
+	}
 	if r.URL.Path == "/api/plugins" && r.Method == http.MethodGet {
 		s.hub.pluginPanel.serve(w, r, 10*time.Minute, func() ([]byte, error) { return json.Marshal(s.pluginView("")) })
 		return
@@ -322,6 +372,29 @@ func (s *Server) pluginsAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	var change any
 	switch r.URL.Path {
+	case "/api/plugins/preview":
+		var a extensionPackage
+		if !orbitBody(w, r, &a) {
+			return
+		}
+		if !a.valid() {
+			http.Error(w, "请检查清单版本、标识、展示信息和只读规则", 400)
+			return
+		}
+		orbitReply(w, a, nil)
+		return
+	case "/api/plugins/install":
+		var a extensionInstall
+		if !orbitBody(w, r, &a) {
+			return
+		}
+		change = a
+	case "/api/plugins/rollback":
+		var a extensionRollback
+		if !orbitBody(w, r, &a) {
+			return
+		}
+		change = a
 	case "/api/plugins/toggle":
 		var a pluginToggle
 		if !orbitBody(w, r, &a) {

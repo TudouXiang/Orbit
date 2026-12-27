@@ -1,0 +1,20 @@
+[Unit]
+Description=Switch Orbit to a locally staged release
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+ExecStart=/opt/orbit/update-worker --orbit-release-worker
+TimeoutStartSec=240
+UMask=0022
+ProtectSystem=strict
+ReadWritePaths=/opt/orbit /var/lib/orbit
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=CAP_DAC_OVERRIDE

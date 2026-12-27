@@ -1,6 +1,22 @@
 // Preferences share the existing dialog and scene preview. Native plug-in
 // accounts and outbound connection credentials are intentionally separate.
 const preferences = (() => {
+  const updateURL = document.currentScript?.dataset.updates
+  let updateLoader
+  function loadUpdates() {
+    if (!updateLoader) updateLoader = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = updateURL
+      script.onload = resolve
+      script.onerror = () => {
+        script.remove()
+        updateLoader = null
+        reject(Error('未能加载更新工具，请刷新重试'))
+      }
+      document.head.append(script)
+    })
+    return updateLoader
+  }
   const tabs = {
     appearance: ['style', '外观与常规'],
     account: ['lock', '账号与登录'],
@@ -226,7 +242,8 @@ const preferences = (() => {
         <label>用户名<input name="username" value="${esc(account.username || 'orbit')}" autocomplete="username" maxlength="64"></label>
         ${passwordFields(account.enabled ? '新密码，留空保持原密码' : '设置密码', '至少 8 个字符')}
         </section><p class="pf-note">${account.enabled ? '关闭后将移除这组面板凭据。' : '启用后，浏览器会在下次访问时要求输入账号和密码。'}</p>${save('保存登录设置', 'save-panel')}`
-            : `<p>${esc(account.reason)}</p>`),
+            : `<p>${esc(account.reason)}</p>`) +
+          line('Orbit 版本', '查看本机可用的升级与回退版本。', button('updates', '管理版本')),
       )
     }
     function passwordFields(label, hint) {
@@ -416,7 +433,7 @@ const preferences = (() => {
       const t = selected
       const ports = detailChoice()
       const conns = items.filter((c) => c.kind === t.id)
-      const native = t.id === 'filebrowser' || t.id === 'ntfy'
+      const native = t.capabilities?.includes('accounts')
       put(
         back('list', '全部插件') +
           intro(t.name, t.help) +
@@ -449,7 +466,7 @@ const preferences = (() => {
                 ) +
                 (native
                   ? line(
-                      t.id === 'ntfy' ? '账号与主题权限' : '账号与文件权限',
+                      t.capabilities?.includes('topics') ? '账号与主题权限' : '账号与文件权限',
                       '管理工具自己的用户。修改前请先停止该实例。',
                       button('users', '管理账号', 'soft', 'data-port="' + port + '"'),
                     )
@@ -483,7 +500,7 @@ const preferences = (() => {
             '账号与权限 · ' + book.port,
             book.notice || '此处修改工具自身的用户，保存后下次启动生效。',
           ) +
-          (book.running || (book.id === 'filebrowser' && !data.length)
+          (book.running || (selected.capabilities?.includes('files') && !data.length)
             ? button('reread', '重新读取')
             : data
                 .map((u, i) =>
@@ -491,12 +508,12 @@ const preferences = (() => {
                     u.username,
                     u.admin
                       ? '管理员'
-                      : selected.id === 'ntfy' && u.username === 'everyone'
+                      : selected.capabilities?.includes('topics') && u.username === 'everyone'
                         ? '未登录访客'
                         : '普通用户',
                     button(
                       'user',
-                      selected.id === 'ntfy' && u.username === 'everyone' ? '主题权限' : '编辑',
+                      selected.capabilities?.includes('topics') && u.username === 'everyone' ? '主题权限' : '编辑',
                       'soft',
                       'data-index="' + i + '"',
                     ),
@@ -507,7 +524,7 @@ const preferences = (() => {
     }
     function editUser(u) {
       editing = u
-      const file = selected.id === 'filebrowser'
+      const file = selected.capabilities?.includes('files')
       const guest = !file && u?.username === 'everyone'
       const first = !file && !book.users?.some((v) => v.admin)
       const admin = !!(u?.admin || (first && !guest))
@@ -575,6 +592,10 @@ const preferences = (() => {
         case 'host-settings':
           if (!b.dataset.id && inventory) return list()
           return load('plugins', b.dataset.id)
+        case 'updates':
+          await loadUpdates()
+          if (active() && b.isConnected) return updates.show()
+          return
         case 'save-magpie':
           return saveMagpie(b)
         case 'save-panel': {
@@ -634,7 +655,7 @@ const preferences = (() => {
           }
           const n = new TextEncoder().encode(data.password).length
           if (n && (n < 12 || n > 72)) throw Error('密码需要 12–72 字节')
-          if (selected.id === 'filebrowser')
+          if (selected.capabilities?.includes('files'))
             data.permissions = Object.fromEntries(Object.keys(files).map((k) => [k, input(k).checked]))
           return accounts('save', data)
         }

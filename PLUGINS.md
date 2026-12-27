@@ -18,15 +18,25 @@
 
 已有工具使用和凭据说明见 [工具集成与故障诊断](INTEGRATIONS.md)。
 
+## 导入一个免编译插件
+
+在「工作台 → 插件 → 导入」点「填入 Ollama 示例」或选择 [Ollama 模型库](examples/ollama.json)，也可粘贴 JSON。预览会显示版本、只读路径和检查规则。安装后在「自定义」里点「接入」，例如填入本机已有服务的地址 `http://127.0.0.1:11434`。检查只统计模型，不会触发推理。网页入口仍使用连接中的基础地址。
+
+- 每份清单用 `schema: 1` 和稳定的小写分段标识，例如 `com.ollama.models`。每段以字母开头，可包含小写字母、数字及连字符。版本用三段非负整数，各不超过六位。更新时只改版本与需要变更的字段。
+- 名称、分类、图标和端口沿用网页插件的校验。检查路径相对于本机保存的连接前缀，必须以单个斜杠开始，不接受其他主机、查询、编码转义或目录跳转。清单不能传入账号、脚本、启动命令或请求头。
+- `http` 检查 2xx。使用 `json-count` 时，`field` 指定数组路径。使用 `json-equals` 时，`field` 指定字符串、数值或布尔字段，并提供 `equals` 字符串，例如 `{"adapter":"json-equals","path":"/ready","field":"server.healthy","equals":"true"}`。字段以点分隔，最多八层。JSON 响应限制为 256 KiB，状态仅返回比较结果或数量。
+- 详情可导出当前清单，升级时会对比新旧规则。保留一份可回退清单，回退后可重新导入较高版本。已有连接、启用标记与实例不会被重建。多个标签同时修改时需重新确认当前版本。正在检查的插件不能更新或删除。记录仅保留最近 50 条变更，不记录服务响应或凭据。
+- 手工新建的网页入口使用随机 ID。清单安装的 ID 根据分段标识稳定生成。相同标识代表同一插件，导入前请核对来源、版本及规则。切勿将现有标识改作其他用途。
+
 ## 持久化与兼容性
 
 配置文件与本机服务配置保存在同一目录。以默认配置名为例。
 
-- `services.json.plugins` 保存版本号、停用的 ID 和最多 64 个自定义网页插件。此处不含目标 URL、登录凭据或可执行脚本。
+- `services.json.plugins` 保存版本号、停用的 ID 和最多 64 个自定义插件及最近的变更记录。此处不含目标 URL、登录凭据或可执行脚本。旧版 Orbit 不识别新增的清单和记录字段。回退到旧发行版前请备份该文件，如发生插件暂停，需恢复旧版配置副本或切回新版本。
 - `services.json.apps` 继续保存工具连接和凭据。Mihomo 仍使用 `services.json.network`。这些文件中可能含敏感信息，应限制访问权限。
 - 旧版首次升级时保留既有连接，内置插件默认可用。启用插件本身不会创建账号、探测默认端口或执行远程命令。
 - 如果插件文件无法读取或结构异常，所有插件会暂停，并保留原文件供排查。先备份并修复原文件，然后重启。直接移走此文件会使内置插件恢复默认启用状态，并隐藏原来的自定义插件。
-- 自定义插件有稳定的随机 ID。请连同原始 ID 一并恢复备份。去掉某个编译期插件后，对应连接保持休眠。恢复同一个 ID 的原插件后才会重新可用。不要把已有 ID 分配给其他工具。
+- 自定义插件有稳定的本机 ID。请连同原始 ID 一并恢复备份。去掉某个编译期插件后，对应连接保持休眠。恢复同一个 ID 的原插件后才会重新可用。不要把已有 ID 分配给其他工具。
 
 ## 插件 API
 
@@ -35,6 +45,9 @@
 | 方法和地址 | 请求内容 |
 | --- | --- |
 | `GET /api/plugins` | 无。返回 `plugins` 与 `readOnly`。 |
+| `POST /api/plugins/preview` | 整份插件清单。校验并返回规范化内容，不写盘。 |
+| `POST /api/plugins/install` | `package` 传清单对象，`expected` 传现有版本（首次安装传空字符串），`confirm` 传 true。 |
+| `POST /api/plugins/rollback` | `id` 传本机插件 ID，`expected` 传当前版本，`confirm` 传 true。 |
 | `POST /api/plugins/toggle` | `{"id":"gatus","enabled":false}` |
 | `POST /api/plugins/manifest` | `{"name":"项目文档","port":8000,"mark":"code","group":"开发","help":"本地文档站"}`，编辑时传入原有 `id`。 |
 | `POST /api/plugins/delete` | `{"id":"已有的自定义插件 ID","confirm":true}` |
@@ -73,11 +86,21 @@ func init() {
 - 专用界面可以选择 `native`。后台任务也必须检查插件状态。独立外发路径应通过 `pinPlugin` 获得执行许可，结束时 `defer unpinPlugin`。常规工具使用 `hub.find`、`hub.invoke` 即可。
 - 网页自定义插件只有入口检查和打开链接两项能力。运行时不支持上传或解释 Go、脚本或动态链接库。
 
+### 接入托管进程和账号
+
+启动模板直接写在本插件的 `appPlugin.local` 中。通用运行时按同一份注册信息派生插件列表、实例发现、参数校验、启动、日志、设置与账号入口。只做网页连接可以不填。
+
+- `toolSpec` 声明程序名、默认端口、说明和可选的 `args`、`env`、`seed`、`dirs`、`helper`。启动时按同一模板复算参数和程序摘要。模板有改动时测试旧版服务能否继续使用。不要把外部输入直接当作命令。
+- `inputs.Body` 可以为 `text` 或 `url`，`Example` 配置参数示例，`HTTPS` 指定默认协议。必填项从 `validate("")` 推导。开关、日志和随 Orbit 启动会从托管声明生成。文件权限和主题权限通过 `accountKind` 选择表单，并由 `accounts` 回调负责原生账号操作。其他权限模型需要新增表单和校验。
+- 新增插件时检查 `GET /api/plugins` 的 `capabilities`，用回环模拟服务测试成功、错误响应、停用、空凭据和缓存失效。在单独测试配置中验证启动、停止、重新加载和数据保留。
+
 ## 验证
+
+可用 `Orbit.exe -check-plugin examples/ollama.json` 离线检查清单，不启动面板或访问网络。
 
 下列测试使用临时配置、模拟响应和回环监听器。
 
 ```sh
-go test -race -run 'Test(Plugin|App|Jobs|PrivatePreview|Network|Health)' .
-go test -run '^$' -bench '^Benchmark(PluginPanel|PluginPublicPanel|PluginCatalog|AppRefresh|AppPanel)$' -benchmem -count=3 .
+go test -race -run 'Test(Plugin|Extension|NestedItem|App|Jobs|PrivatePreview|Network|Health)' .
+go test -run '^$' -bench '^Benchmark(ExtensionCount|PluginPanel|PluginPublicPanel|PluginCatalog|AppRefresh|AppPanel)$' -benchmem -count=3 .
 ```

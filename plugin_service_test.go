@@ -9,10 +9,21 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestToolServices(t *testing.T) {
 	s := &Server{file: filepath.Join(t.TempDir(), "test.json"), port: 9780, operator: "test"}
+	// The Windows indexer can briefly keep the replaced config delete-pending.
+	dir := filepath.Dir(s.file)
+	t.Cleanup(func() {
+		for wait := time.Millisecond; wait <= 256*time.Millisecond; wait *= 2 {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(wait)
+		}
+	})
 	s.startApps()
 	h := s.handler()
 	api := func(a *toolRegistration, auth bool) *httptest.ResponseRecorder {

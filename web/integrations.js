@@ -396,9 +396,9 @@ const integrations = (() => {
             s.name.toLowerCase().replace(/[^a-z0-9]/g, '') ===
             t.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
         ))
-    const base = (s) => s.protocol + '://127.0.0.1:' + s.port + (t.id === 'ai' ? '/v1' : '')
+    const base = (s) => s.protocol + '://127.0.0.1:' + s.port + (data.inputs?.[t.id]?.path || '')
     const example =
-      (t.id === 'sunshine' ? 'https' : 'http') + '://127.0.0.1:' + t.port + (t.id === 'ai' ? '/v1' : '')
+      (data.inputs?.[t.id]?.https ? 'https' : 'http') + '://127.0.0.1:' + t.port + (data.inputs?.[t.id]?.path || '')
     popup(
       c ? '编辑连接' : '接入工具',
       '<label>工具<select name="kind" ' +
@@ -449,16 +449,16 @@ const integrations = (() => {
           ? '<label>' +
             esc(t.param) +
             '<input name="param" ' +
-            (['ntfy', 'ai', 'nodered', 'diun'].includes(t.id) ? 'required' : '') +
+            (data.inputs?.[t.id]?.required ? 'required' : '') +
             ' value="' +
             esc(c?.param) +
             '" placeholder="' +
-            (t.id === 'nodered' ? '/orbit/event' : '') +
+            (esc(data.inputs?.[t.id]?.example || '')) +
             '"></label>'
           : '') +
         (t.auth
           ? '<label>' +
-            (t.id === 'ntfy' ? '访问令牌或用户名:密码' : { basic: '用户名:密码', raw: '授权令牌', key: 'API 密钥', bearer: 'Bearer 令牌' }[t.auth]) +
+            (data.inputs?.[t.id]?.allowBasic ? '访问令牌或用户名:密码' : { basic: '用户名:密码', raw: '授权令牌', key: 'API 密钥', bearer: 'Bearer 令牌' }[t.auth]) +
             '<input name="secret" type="password" autocomplete="new-password" placeholder="' +
             (c?.secured ? '已保存，留空沿用' : '按需填写') +
             '"></label>' +
@@ -493,7 +493,8 @@ const integrations = (() => {
       }
   }
   function runAction(t, c) {
-    const message = ['ntfy', 'nodered'].includes(c.kind)
+    const body = data.inputs?.[c.kind]?.body
+    const message = body === 'text'
     popup(
       t.action,
       '<p>' +
@@ -503,7 +504,7 @@ const integrations = (() => {
         '</p><p>' +
         esc(c.param) +
         '</p>' +
-        (message || c.kind === 'readeck'
+        (body
           ? '<label>' +
             (message ? '消息内容' : '收藏网址') +
             '<input name="text" required maxlength="1500" type="' +

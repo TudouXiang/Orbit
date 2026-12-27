@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"sync"
@@ -17,16 +18,21 @@ type snapshotCache struct {
 	body    *snapshot
 	expires time.Time
 	pending *snapshotRead
+	changed chan struct{}
+	stopped bool
 }
 
 type snapshot struct {
-	raw  []byte
-	gzip func() []byte
+	raw     []byte
+	gzip    func() []byte
+	created time.Time
+	split   sync.Once
+	fields  map[string]json.RawMessage
 }
 
 // Prepare just one compressed copy per sample, only if a client asks for it.
 func newSnapshot(data []byte) *snapshot {
-	return &snapshot{raw: data, gzip: sync.OnceValue(func() []byte {
+	return &snapshot{created: time.Now(), raw: data, gzip: sync.OnceValue(func() []byte {
 		var b bytes.Buffer
 		writer, _ := gzip.NewWriterLevel(&b, gzip.BestSpeed)
 		writer.Write(data)
@@ -99,6 +105,7 @@ func (c *snapshotCache) refresh(job *snapshotRead, ttl time.Duration, collect co
 	}
 	if err == nil {
 		c.body, c.expires = body, time.Now().Add(ttl)
+		c.notifyStreamsLocked()
 	}
 	job.body, job.err = body, err
 	c.pending = nil
@@ -109,6 +116,7 @@ func (c *snapshotCache) invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.body, c.expires = nil, time.Time{}
+	c.notifyStreamsLocked()
 	if job := c.pending; job != nil {
 		job.discarded = true
 		c.pending = nil

@@ -79,6 +79,8 @@ func (s *Server) handler() http.Handler {
 			s.magpieSettings(w, r)
 		case r.URL.Path == "/api/settings/gateway":
 			s.gatewaySettings(w, r, access)
+		case r.URL.Path == "/api/update":
+			s.updateAPI(w, r)
 		case r.URL.Path == "/api/settings/account":
 			s.panelAccountAPI(w, r)
 		case r.URL.Path == "/api/activity" && r.Method == "GET":
@@ -99,7 +101,10 @@ func (s *Server) handler() http.Handler {
 			s.fleetAPI(w, r)
 		case r.URL.Path == "/api/probe" && r.Method == "GET":
 			s.checkShare(w, r)
+		case r.URL.Path == "/api/state/stream" && r.Method == "GET":
+			s.stateStream(w, r)
 		case r.URL.Path == "/api/state" && r.Method == "GET":
+			w.Header().Set("X-Orbit-Stream", "1")
 			s.states.serve(w, r, 2*time.Second, s.stateJSON)
 		case r.URL.Path == "/api/units" && r.Method == "GET":
 			s.units.serve(w, r, 5*time.Second, unitsJSON)

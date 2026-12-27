@@ -42,8 +42,8 @@ func toolSignature(id, executable string) (signature, helper string, err error) 
 	if err != nil {
 		return "", "", err
 	}
-	if id == "backrest" {
-		path := filepath.Join(filepath.Dir(executable), toolFilename("restic"))
+	if spec, ok := launchSpec(id); ok && spec.helper != "" {
+		path := filepath.Join(filepath.Dir(executable), toolFilename(spec.helper))
 		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 			if err := validateProgram(Program{Executable: path}); err != nil {
 				return "", "", err
@@ -60,48 +60,11 @@ func toolSignature(id, executable string) (signature, helper string, err error) 
 }
 
 func toolSeed(id string, port, dashboard int) (string, string) {
-	switch id {
-	case "ntfy":
-		return "server.yml", fmt.Sprintf("listen-http: \"127.0.0.1:%d\"\n", port)
-	case "gatus":
-		return filepath.Join("config", "config.yaml"), fmt.Sprintf(`web:
-  address: "127.0.0.1"
-  port: %d
-endpoints:
-  - name: Orbit
-    url: "tcp://127.0.0.1:%d"
-    interval: 60s
-    conditions:
-      - "[CONNECTED] == true"
-`, port, dashboard)
-	case "olivetin":
-		return "config.yaml", fmt.Sprintf(`listenAddressSingleHTTPFrontend: "127.0.0.1:%d"
-listenAddressRestActions: "127.0.0.1:1338"
-listenAddressWebUI: "127.0.0.1:1340"
-listenAddressPrometheus: "127.0.0.1:1341"
-actions: []
-`, port)
-	case "syncthing":
-		// Start with a private identity, no shared folders and no discovery.
-		// Syncthing fills the missing API key and migrates the XML on save.
-		return "config.xml", fmt.Sprintf(`<configuration version="37">
-    <gui enabled="true"><address>127.0.0.1:%d</address></gui>
-    <options>
-        <listenAddress>tcp://127.0.0.1:0</listenAddress>
-        <globalAnnounceEnabled>false</globalAnnounceEnabled>
-        <localAnnounceEnabled>false</localAnnounceEnabled>
-        <relaysEnabled>false</relaysEnabled>
-        <natEnabled>false</natEnabled>
-        <startBrowser>false</startBrowser>
-        <urAccepted>-1</urAccepted>
-        <crashReportingEnabled>false</crashReportingEnabled>
-    </options>
-</configuration>
-`, port)
-	case "filebrowser":
-		return "filebrowser.json", "{}\n"
+	spec, _ := launchSpec(id)
+	if spec.seed == nil {
+		return "", ""
 	}
-	return "", ""
+	return spec.seed(port, dashboard)
 }
 
 func realToolDir(root *os.Root, name string) bool {
@@ -141,7 +104,8 @@ func prepareToolData(root string, p Program, id string, port, dashboard int) err
 		return err
 	}
 	defer data.Close()
-	for _, subdir := range map[string][]string{"filebrowser": {"files"}, "gatus": {"config"}, "backrest": {"data", "config"}}[id] {
+	spec, _ := launchSpec(id)
+	for _, subdir := range spec.dirs {
 		if err := data.Mkdir(subdir, 0700); err != nil {
 			return err
 		}
@@ -220,10 +184,10 @@ func managedToolEnv(p Program) ([]string, error) {
 			return nil, refuse
 		}
 	}
-	if spec.id == "filebrowser" && !realToolDir(root, "files") ||
-		spec.id == "backrest" && (!realToolDir(root, "config") || !realToolDir(root, "data")) ||
-		spec.id == "gatus" && !realToolDir(root, "config") {
-		return nil, refuse
+	for _, subdir := range spec.dirs {
+		if !realToolDir(root, subdir) {
+			return nil, refuse
+		}
 	}
 	// Inherit platform settings only. User-defined FB_*, OLLAMA_HOST,
 	// BACKREST_*, proxy credentials and API keys must not silently leak in.
@@ -239,17 +203,8 @@ func managedToolEnv(p Program) ([]string, error) {
 			env = append(env, key+"="+v)
 		}
 	}
-	address := "127.0.0.1:" + strconv.Itoa(port)
-	switch spec.id {
-	case "gatus":
-		env = append(env, "GATUS_CONFIG_PATH="+filepath.Join(dir, "config", "config.yaml"))
-	case "backrest":
-		env = append(env, "BACKREST_PORT="+address, "BACKREST_DATA="+filepath.Join(dir, "data"), "BACKREST_CONFIG="+filepath.Join(dir, "config", "config.json"))
-		if helper != "" {
-			env = append(env, "BACKREST_RESTIC_COMMAND="+helper)
-		}
-	case "ai":
-		env = append(env, "OLLAMA_HOST="+address)
+	if spec.env != nil {
+		env = spec.env(env, dir, serveLoopback(port), helper)
 	}
 	return env, nil
 }

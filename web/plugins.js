@@ -91,7 +91,7 @@ const pluginDesk = (() => {
       connections = apps.items
       root.innerHTML = `<div class="pl-head">
         <div><h2>我的插件</h2><p>${panel.plugins.filter((t) => t.enabled).length} 项已启用 · ${panel.plugins.reduce((n, t) => n + count(t), 0)} 个本机实例</p></div>
-        <div>${button('reload', '重新检测', 'refresh') + button('add', '新建插件', 'plus', 'primary')}</div>
+        <div>${button('history', '记录', 'history') + button('reload', '检测', 'refresh') + button('import', '导入', 'folder') + button('add', '新建插件', 'plus', 'primary')}</div>
       </div>
       <div class="pl-filter">
         <div role="group" aria-label="插件筛选">${[
@@ -176,7 +176,7 @@ const pluginDesk = (() => {
                 ? button('register', '添加到本机', 'plus')
                 : button('link', t.connections ? '查看连接' : '接入', 'link')
         return `<div class="pl-row" data-plugin="${esc(t.id)}" data-on="${t.enabled}">
-        <button class="pl-name" type="button" data-pl="details">${logo(t)}<span><strong>${esc(t.name)}</strong><small>${esc(local ? ':' + local.port + ' · ' + (item?.hint || t.help) : t.help || t.group)}</small></span></button>
+        <button class="pl-name" type="button" data-pl="details">${logo(t)}<span><strong>${esc(t.name)}${t.package ? `<span class="pl-version">v${esc(t.package.version)}</span>` : ''}</strong><small>${esc(local ? ':' + local.port + ' · ' + (item?.hint || t.help) : t.help || t.group)}</small></span></button>
         <div class="pl-state">${local ? showStatus(local) : esc(note)}</div>
         <div class="pl-actions">${t.enabled || (local && ports.length === 1) ? next : ''}${button('details', '详情', 'chevron', 'pl-more')}</div>
         <button type="button" role="switch" aria-label="${esc(t.name)} 插件" aria-checked="${t.enabled}" data-pl="toggle" ${panel.readOnly ? 'disabled' : ''}><span></span></button>
@@ -211,6 +211,8 @@ const pluginDesk = (() => {
     const kind = b.dataset.pl
     if (kind === 'unlock') return programs.access(() => refresh())
     if (kind === 'reload') return refresh(true)
+    if (kind === 'import') return importPackage()
+    if (kind === 'history') return history()
     if (kind === 'add') return editManifest()
     if (b.dataset.scope) {
       scope = b.dataset.scope
@@ -254,6 +256,124 @@ const pluginDesk = (() => {
     bench.takeTool = c && !port ? { id: c.id } : { kind: t.id, port }
     location.hash = 'integrations'
   }
+  const caps = {
+    web: '打开网页',
+    native: '内置面板',
+    probe: '读取状态',
+    credential: '连接凭据',
+    action: '执行动作',
+    process: '本机启停',
+    logs: '日志',
+    startup: '自启动',
+    accounts: '管理账号',
+    files: '文件权限',
+    topics: '主题权限',
+  }
+  function rule(pkg) {
+    const p = pkg.probe
+    const result =
+      p.adapter === 'http'
+        ? 'HTTP 2xx'
+        : p.adapter === 'json-count'
+          ? '统计 ' + p.field + ' 的条数'
+          : p.field + ' 等于 ' + p.equals
+    return `<div class="pl-rule"><code>GET &nbsp;${esc(p.path)}</code><small>${esc(result)}</small></div>`
+  }
+  function history() {
+    const events = panel.events || []
+    popup(
+      '插件记录',
+      `<section class="pl-detail pl-history">${
+        events
+          .map(
+            (e) =>
+              `<div><span>${esc(e.action)} · <b>${esc(e.name)}</b> ${esc(e.version || '')}</span><small>${esc(new Date(e.at * 1000).toLocaleString())}</small></div>`,
+          )
+          .join('') || '<p>还没有插件变更。</p>'
+      }</section>`,
+    )
+  }
+  function savePackage(pkg) {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(pkg, null, 2) + '\n'], { type: 'application/json' }),
+    )
+    a.download = pkg.id + '-' + pkg.version + '.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  function importPackage(current) {
+    popup(
+      current ? '升级插件' : '导入插件',
+      `<section class="pl-detail"><p>选择 JSON 清单，或粘贴清单内容。预览后再确认安装。</p>
+      ${current ? '' : button('sample', '填入 Ollama 示例', 'code')}
+      <label>本地文件<input type="file" accept=".json,application/json" name="file"></label>
+      <label>清单内容<textarea name="json" class="pl-editor" spellcheck="false" rows="7" maxlength="32768" placeholder='{"schema": 1, …}'></textarea></label>
+      <small>仅支持网页入口和只读检查，不运行脚本。${current ? '升级后保留连接和启停设置。' : ''}</small></section>`,
+      '预览清单',
+      async (f) => {
+        const form = modal.querySelector('form')
+        const submit = form.querySelector('[type=submit]')
+        if (submit.disabled) return
+        submit.disabled = true
+        try {
+          const input = f.get('json').trim()
+          const file = f.get('file')
+          if (input && file.size) throw Error('请选择文件或粘贴内容，保留一种即可')
+          if (file.size > 32768) throw Error('请选择 32 KB 以内的插件清单')
+          const raw = input || (await file.text())
+          if (!raw) throw Error('请先选择文件或粘贴清单')
+          const pkg = await api('plugins/preview', JSON.parse(raw), ctrl.signal)
+          if (!form.isConnected || !modal.open) return
+          const before = panel.plugins.find((t) => t.package?.id === pkg.id)?.package
+          if (current && current.id !== pkg.id) throw Error('插件标识与当前插件不同')
+          const verb = before ? '升级' : '安装'
+          popup(
+            verb + ' · ' + pkg.name,
+            `<section class="pl-detail">
+            <div class="pair">${esc(pkg.id)}<b>${before ? esc(before.version) + ' → ' : ''}${esc(pkg.version)}</b></div>
+            <p>${esc(pkg.help)}</p>
+            ${before ? '<small>原检查</small>' + rule(before) : ''}
+            <small>${before ? '新检查' : '只读检查'} · 默认端口 ${pkg.port}</small>${rule(pkg)}
+            <p>${before ? '已有连接将使用新规则，可回退到当前版本。' : '安装后请接入服务地址，检查不会携带登录凭据。'}</p></section>`,
+            '确认' + verb,
+            () =>
+              write(
+                'plugins/install',
+                { package: pkg, expected: before?.version || '', confirm: true },
+                '插件已' + verb,
+                'custom',
+              ),
+          )
+        } catch (e) {
+          if (form.isConnected)
+            form.querySelector('.form-error').textContent =
+              e instanceof SyntaxError ? '无法解析 JSON，请检查文件格式' : e.message
+        } finally {
+          submit.disabled = false
+        }
+      },
+    )
+    const sample = modal.querySelector('[data-pl=sample]')
+    if (sample)
+      sample.onclick = async () => {
+        const input = modal.querySelector('[name=json]')
+        const file = modal.querySelector('[name=file]')
+        if (input.value.trim() || file.files.length) {
+          modal.querySelector('.form-error').textContent = '请先清空已填写的清单或文件'
+          return
+        }
+        try {
+          const data = await api('plugins/example', null, ctrl.signal)
+          if (sample.isConnected && !input.value && !file.files.length) {
+            input.value = JSON.stringify(data, null, 2)
+            input.focus()
+          }
+        } catch (e) {
+          if (sample.isConnected) modal.querySelector('.form-error').textContent = e.message
+        }
+      }
+  }
   function details(t) {
     const rt = runtimes.get(t.id)
     const services = (linked[t.id] || []).map(service).filter(Boolean)
@@ -263,6 +383,8 @@ const pluginDesk = (() => {
       `<section class="pl-detail">
       <p>${esc(t.help)}</p>
       <div class="pair">插件状态<b>${t.enabled ? '已启用' : '已停用'} · ${esc(t.group)}</b></div>
+      <small>${(t.capabilities || []).map((k) => esc(caps[k] || k)).join(' · ')}</small>
+      ${t.package ? `<p>${esc(t.package.id)} · v${esc(t.package.version)}</p>${rule(t.package)}` : ''}
       ${rt ? `<p>${esc(rt.hint)}</p>` : ''}
       ${services
         .map(
@@ -280,10 +402,19 @@ const pluginDesk = (() => {
         .join('')}
       ${source.map((c) => `<button type="button" class="pick" data-connection="${esc(c.id)}">${icon('link', 16)}${esc(c.label)}${icon('arrow', 14)}</button>`).join('')}
       <div class="lab-foot">
-        ${t.enabled ? `<button type="button" data-do="settings" data-preference="${esc(t.id)}" class="soft">${icon("settings",16)} 插件设置</button>` : ""}
+        ${t.enabled ? `<button type="button" data-do="settings" data-preference="${esc(t.id)}" class="soft">${icon('settings', 16)} 插件设置</button>` : ''}
         ${t.enabled && rt?.mode === 'ready' ? button('register', '添加本机实例', 'plus') : ''}
         ${t.enabled ? button('link', t.native ? '网络质量' : '接入已有服务', 'link', 'primary') : ''}
-        ${t.custom ? button('edit', '编辑', 'edit') + button('delete', '删除', 'trash') : ''}
+        ${
+          t.package
+            ? button('upgrade', '升级', 'refresh') +
+              button('export', '导出', 'code') +
+              (t.previous ? button('rollback', '回退到 ' + t.previous.version, 'history') : '')
+            : t.custom
+              ? button('edit', '编辑', 'edit')
+              : ''
+        }
+        ${t.custom ? button('delete', '删除', 'trash') : ''}
         ${t.docs ? link(t.docs, '查看文档', '文档', 'lab-doc') : ''}
       </div></section>`,
     )
@@ -322,6 +453,26 @@ const pluginDesk = (() => {
           return goConnect(t, -1)
         case 'register':
           return register(t)
+        case 'export':
+          return savePackage(t.package)
+        case 'upgrade':
+          return importPackage(t.package)
+        case 'rollback':
+          return popup(
+            '回退到 ' + t.previous.version,
+            '<section class="pl-detail"><p>恢复 ' +
+              esc(t.previous.name) +
+              ' 的上一版清单，保留已有连接。</p>' +
+              rule(t.previous) +
+              '</section>',
+            '确认回退',
+            () =>
+              write(
+                'plugins/rollback',
+                { id: t.id, expected: t.package.version, confirm: true },
+                '插件已回退',
+              ),
+          )
         case 'edit':
           return editManifest(t)
         case 'delete':

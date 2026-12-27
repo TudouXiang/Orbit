@@ -89,11 +89,7 @@ func (s *Server) registerTool(a toolRegistration) (Service, error) {
 	if p.Executable != a.Executable || managedToolID(p) != a.ID {
 		return svc, errors.New("启动模板已变化，请重新检测")
 	}
-	icon := map[string]string{"ntfy": "bolt", "gatus": "monitor", "olivetin": "play", "backrest": "database", "beszel": "monitor", "syncthing": "folder", "filebrowser": "folder", "ai": "code"}[a.ID]
-	svc = Service{Name: plugin.Name, Port: a.Port, Remote: a.Port, Protocol: "http", Icon: icon}
-	if a.ID == "ai" {
-		svc.Path = "/v1/models"
-	}
+	svc = Service{Name: plugin.Name, Port: a.Port, Remote: a.Port, Protocol: "http", Icon: plugin.Mark, Path: spec.page}
 	if err = s.mutate(Action{Action: "save", Service: svc, Program: &p, Privileged: true}); err != nil {
 		return Service{}, err
 	}
@@ -154,7 +150,11 @@ func (s *Server) startConfiguredTools(ctx context.Context) func() {
 	go func() {
 		defer close(done)
 		cfg := s.currentConfig()
+		skipped := s.updateSkipped()
 		for _, svc := range cfg.Services {
+			if skipped[svc.Managed] {
+				continue
+			}
 			if ctx.Err() != nil {
 				return
 			}

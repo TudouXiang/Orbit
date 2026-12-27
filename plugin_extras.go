@@ -152,6 +152,7 @@ func init() {
 		order:   190,
 	})
 	registerPlugin(appPlugin{
+		inputs:  pluginInputs{HTTPS: true},
 		appType: appType{"sunshine", "Sunshine", "设备", 47990, "monitor", "打开主机的串流设置。自签证书需要先在本机建立信任。", "https://docs.lizardbyte.dev/projects/sunshine/latest/", "", "", "", ""},
 		order:   200,
 	})
@@ -194,6 +195,7 @@ func init() {
 		},
 	})
 	registerPlugin(appPlugin{
+		inputs:  pluginInputs{Body: "text", Example: "/orbit/event"},
 		appType: appType{"nodered", "Node-RED", "自动化", 1880, "orbit", "通过现成的 HTTP In 路径触发流程。只发送用户填写的消息。", "https://nodered.org/docs/", "", "bearer", "POST 路径", "触发流程"},
 		order:   230,
 		validate: func(p string) bool {
@@ -204,6 +206,7 @@ func init() {
 		},
 	})
 	registerPlugin(appPlugin{
+		inputs:  pluginInputs{Body: "url"},
 		appType: appType{"readeck", "Readeck", "数据", 8000, "folder", "检查阅读库并保存指定网址。请使用单独的应用令牌。", "https://readeck.org/", "/api/bookmarks?limit=1", "bearer", "", "收藏网页"},
 		order:   240,
 		build: func(param, text string) (pluginRequest, error) {

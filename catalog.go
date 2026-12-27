@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -27,6 +28,8 @@ type appType struct {
 // local manifests and network credentials always live on a specific Server.
 type appPlugin struct {
 	appType
+	local       *toolSpec
+	inputs      pluginInputs
 	order       int
 	recommended bool
 	native      bool
@@ -37,12 +40,22 @@ type appPlugin struct {
 	summarize   func(*appReport, []byte)
 }
 
+// The same input contract drives the web form and the request builder.
+type pluginInputs struct {
+	Path       string `json:"path,omitempty"`
+	HTTPS      bool   `json:"https,omitempty"`
+	Required   bool   `json:"required,omitempty"`
+	Body       string `json:"body,omitempty"`
+	AllowBasic bool   `json:"allowBasic,omitempty"`
+	Example    string `json:"example,omitempty"`
+}
 type pluginRequest struct {
 	path    string
 	payload any // GET when nil; otherwise a JSON POST
 }
 
 var (
+	builtInKey     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,55}$`)
 	builtinPlugins = make(map[string]appPlugin)
 	pluginOrder    []string
 	appTypes       = make(map[string]appType)
@@ -50,9 +63,42 @@ var (
 )
 
 func registerPlugin(p appPlugin) {
-	if _, duplicate := builtinPlugins[p.ID]; duplicate || p.ID == "" || strings.HasPrefix(p.ID, "web-") ||
+	if _, duplicate := builtinPlugins[p.ID]; duplicate || !builtInKey.MatchString(p.ID) || strings.HasPrefix(p.ID, "web-") ||
+		!validPort(p.Port) || strings.TrimSpace(p.Name) == "" || p.Group == "" || p.Mark == "" ||
+		!slices.Contains([]string{"", "key", "raw", "bearer", "basic"}, p.Auth) ||
 		(p.Action != "") != (p.build != nil) || (p.Read != "") != (p.summarize != nil) || (p.Param != "") != (p.validate != nil) {
 		panic("invalid or duplicate Orbit plugin: " + p.ID)
+	}
+	for _, prior := range builtinPlugins {
+		if strings.EqualFold(prior.Name, p.Name) {
+			panic("duplicate display name: " + p.ID)
+		}
+	}
+	if p.validate != nil {
+		p.inputs.Required = !p.validate("")
+	}
+	if p.inputs.Body != "" && (p.build == nil || (p.inputs.Body != "text" && p.inputs.Body != "url")) || p.inputs.AllowBasic && p.Auth != "bearer" {
+		panic("inconsistent input declaration: " + p.ID)
+	}
+	if spec := p.local; spec != nil {
+		if (spec.accounts != nil) != (spec.accountKind != "") || (spec.accountKind != "" && spec.accountKind != "files" && spec.accountKind != "topics") ||
+			(spec.binary == "" && (spec.args != nil || spec.env != nil || spec.seed != nil || spec.accounts != nil)) {
+			panic("inconsistent runtime capabilities: " + p.ID)
+		}
+		if spec.rank == 0 {
+			spec.rank = p.order
+		}
+
+		if !validPort(spec.port) || spec.hint == "" || spec.rank < 1 || strings.ContainsAny(spec.binary+spec.helper, "/\\:") {
+			panic("invalid runtime template: " + p.ID)
+		}
+		spec.id = p.ID
+		p.inputs.Path = spec.basePath
+		at := 0
+		for at < len(launchTools) && (launchTools[at].rank < spec.rank || launchTools[at].rank == spec.rank && launchTools[at].id < p.ID) {
+			at++
+		}
+		launchTools = slices.Insert(launchTools, at, *spec)
 	}
 	builtinPlugins[p.ID] = p
 	index, appIndex := 0, 0

@@ -138,6 +138,14 @@ func (s *Server) startApps() {
 	h.readOnly = false
 	h.items = nil
 	h.execute = func(ctx context.Context, c connection, execute bool, body string) appReport {
+		if strings.HasPrefix(c.Kind, "web-") {
+			h.mu.RLock()
+			pkg, ok := h.plugins.config.Packages[c.Kind]
+			h.mu.RUnlock()
+			if ok {
+				return checkAppProbe(ctx, s.port, c, execute, body, &pkg.Current.Probe)
+			}
+		}
 		return checkApp(ctx, s.port, c, execute, body)
 	}
 	h.reports = make(map[string]*appReport)
@@ -308,18 +316,19 @@ func (h *appHub) invalidateCatalog() {
 }
 
 type appView struct {
-	Catalog         []appType    `json:"catalog"`
-	Items           []appListing `json:"items"`
-	Locked          *int         `json:"locked,omitempty"`
-	ReadOnly        bool         `json:"readOnly"`
-	PluginsReadOnly bool         `json:"pluginsReadOnly,omitempty"`
+	Inputs          map[string]pluginInputs `json:"inputs,omitempty"`
+	Catalog         []appType               `json:"catalog"`
+	Items           []appListing            `json:"items"`
+	Locked          *int                    `json:"locked,omitempty"`
+	ReadOnly        bool                    `json:"readOnly"`
+	PluginsReadOnly bool                    `json:"pluginsReadOnly,omitempty"`
 }
 
 func (h *appHub) appView(authorized bool) appView {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	p := &h.plugins
-	v := appView{Catalog: p.catalog, ReadOnly: h.readOnly || p.readOnly, PluginsReadOnly: p.readOnly}
+	v := appView{Inputs: p.inputs, Catalog: p.catalog, ReadOnly: h.readOnly || p.readOnly, PluginsReadOnly: p.readOnly}
 	if p.catalog == nil {
 		v.Catalog = catalog
 	}

@@ -21,6 +21,7 @@ import (
 )
 
 type fleetManager struct {
+	nodes            fleetNodes
 	mu               sync.Mutex
 	settings         sync.Mutex
 	file             string
@@ -57,6 +58,7 @@ func (s *Server) newFleet(transport fleetTransport) {
 	f.io = transport
 	f.changed = make(chan struct{}, 1)
 	f.slots = make(chan struct{}, 4)
+	f.nodes.requests = make(chan struct{}, 4)
 }
 
 func (f *fleetManager) load() error {
@@ -115,6 +117,7 @@ func (s *Server) startFleet() func() {
 			f.portal.Close()
 		}
 		f.settings.Unlock()
+		f.nodes.close()
 		<-done
 	})
 }
@@ -356,6 +359,10 @@ func (f *fleetManager) route(w http.ResponseWriter, r *http.Request, origin stri
 	w.Header().Set("Content-Type", "application/json")
 	if f.invalid || f.server == nil {
 		http.Error(w, "设备中心配置无效，请检查 .fleet 文件后重启", 503)
+		return
+	}
+	if !mobile && (r.URL.Path == "/api/fleet/nodes" || r.URL.Path == "/api/fleet/node") {
+		f.nodeAPI(w, r)
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/fleet" {

@@ -57,7 +57,7 @@ func appRequest(ctx context.Context, c connection, run bool, text string) (*http
 		case "key":
 			req.Header.Set("X-API-Key", c.Secret)
 		case "bearer":
-			if user, pass, basic := strings.Cut(c.Secret, ":"); c.Kind == "ntfy" && basic {
+			if user, pass, basic := strings.Cut(c.Secret, ":"); builtinPlugins[c.Kind].inputs.AllowBasic && basic {
 				req.SetBasicAuth(user, pass)
 			} else {
 				req.Header.Set("Authorization", "Bearer "+c.Secret)
@@ -72,7 +72,10 @@ func appRequest(ctx context.Context, c connection, run bool, text string) (*http
 	return req, nil
 }
 
-func checkApp(ctx context.Context, management int, c connection, run bool, text string) (result appReport) {
+func checkApp(ctx context.Context, management int, c connection, run bool, text string) appReport {
+	return checkAppProbe(ctx, management, c, run, text, nil)
+}
+func checkAppProbe(ctx context.Context, management int, c connection, run bool, text string, probe *extensionProbe) (result appReport) {
 	start := time.Now()
 	result = appReport{At: start.Unix(), State: "error"}
 	defer func() { result.Elapsed = time.Since(start).Milliseconds() }()
@@ -84,6 +87,17 @@ func checkApp(ctx context.Context, management int, c connection, run bool, text 
 	if e != nil {
 		result.Detail = e.Error()
 		return
+	}
+	if probe != nil {
+		if run || c.Secret != "" || !customPluginID.MatchString(c.Kind) || !probe.valid() {
+			result.Detail = "检查规则不可用"
+			return
+		}
+		req.URL.Path = strings.TrimRight(req.URL.Path, "/") + probe.Path
+		req.URL.RawPath = ""
+		if probe.Adapter != "http" {
+			req.Header.Set("Accept", "application/json")
+		}
 	}
 	timeout := 6 * time.Second
 	if run {
@@ -125,6 +139,20 @@ func checkApp(ctx context.Context, management int, c connection, run bool, text 
 		}
 		result.State = "ok"
 		result.Detail = "请求已送达，请在工具中核对执行结果"
+		return
+	}
+	if probe != nil {
+		if probe.Adapter == "http" {
+			result.ok("检查通过")
+			return
+		}
+		const maxProbe = 256 << 10
+		data, err := io.ReadAll(io.LimitReader(res.Body, maxProbe+1))
+		if err != nil || len(data) > maxProbe {
+			result.Detail = "检查响应过大或不完整"
+			return
+		}
+		probe.summarize(&result, data)
 		return
 	}
 	if appTypes[c.Kind].Read == "" {

@@ -23,34 +23,29 @@ type toolRuntime struct {
 	Base       string `json:"base"`
 }
 
+// Trusted adapters register these hooks alongside their connection protocol.
+// Data-only extensions cannot supply any of these process or account hooks.
 type toolSpec struct {
-	id, binary string
-	port       int
-	hint       string
+	id, binary, hint, helper, basePath, page string
+	port, rank                               int
+	nestedBin                                bool
+	dirs                                     []string
+	reserved                                 []int
+	seed                                     func(port, dashboard int) (string, string)
+	args                                     func(dir, address string, port int) []string
+	env                                      func(env []string, dir, address, helper string) []string
+	accountKind                              string
+	accounts                                 func(accountCLI, pluginAccountRequest, *pluginAccountView) error
 }
 
-// Empty binary means a separate server or a configuration owned by another
-// application is required. Never try to take over an existing process.
-var launchTools = []toolSpec{
-	{"ntfy", "ntfy", 18081, "独立本机通知服务。手机订阅需另设安全入口和主题权限。"},
-	{"gatus", "gatus", 18080, "初始监测 Orbit 的本机端口，可在 config/config.yaml 添加目标。"},
-	{"olivetin", "OliveTin", 1337, "独立空白动作库。请在 config.yaml 添加可信动作，再绑定动作 ID。"},
-	{"backrest", "backrest", 9898, "独立备份配置。首次启动可能下载 restic，需在工具内建立仓库和计划。"},
-	{"syncthing", "syncthing", 8384, "独立同步实例，默认不共享目录。请配对设备并设置同步地址。"},
-	{"beszel", "beszel", 8090, "启动独立 Hub。请先在本机创建管理员，再配对受监控设备的 Agent。"},
-	{"filebrowser", "filebrowser", 18082, "仅开放独立的 files 目录。首次登录密码请在托管日志中查看并及时更换。"},
-	{"ai", "ollama", 11434, "本机 Ollama 的兼容接口。需要已安装的模型，不自动下载模型。"},
-	{"mihomo", "", 9090, "请在网络质量中使用 Clash Verge 管道或本机控制端口，复用已有代理核心。"},
-	{"healthchecks", "", 8000, "使用独立的 Healthchecks 服务和 API 密钥，心跳在自动化中配置。"},
-}
+var launchTools []toolSpec
 
 func launchSpec(id string) (toolSpec, bool) {
-	for _, spec := range launchTools {
-		if spec.id == id {
-			return spec, true
-		}
+	p := builtinPlugins[id].local
+	if p == nil {
+		return toolSpec{}, false
 	}
-	return toolSpec{}, false
+	return *p, true
 }
 
 func toolFilename(name string) string {
@@ -99,8 +94,8 @@ func findToolIn(root string, spec toolSpec, pathDirs []string) string {
 		return ""
 	}
 	dirs := []string{filepath.Join(root, "bin", spec.id)}
-	if spec.id == "ai" && runtime.GOOS == "linux" {
-		dirs = append([]string{filepath.Join(root, "bin", "ai", "bin")}, dirs...)
+	if spec.nestedBin && runtime.GOOS == "linux" {
+		dirs = append([]string{filepath.Join(root, "bin", spec.id, "bin")}, dirs...)
 	}
 	if runtime.GOOS == "windows" {
 		for _, dir := range []string{os.Getenv("ProgramFiles"), filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs")} {
@@ -150,9 +145,7 @@ func scanToolRuntimes(root string) []toolRuntime {
 	out := make([]toolRuntime, 0, len(launchTools))
 	for _, spec := range launchTools {
 		base := "http://127.0.0.1:" + strconv.Itoa(spec.port)
-		if spec.id == "ai" {
-			base += "/v1"
-		}
+		base += spec.basePath
 		item := toolRuntime{ID: spec.id, Port: spec.port, Mode: "external", Hint: spec.hint, Base: base}
 		if spec.binary != "" {
 			item.Executable = findToolIn(root, spec, dirs)
@@ -169,24 +162,11 @@ func scanToolRuntimes(root string) []toolRuntime {
 }
 
 func toolArgs(id, dir string, port int) []string {
-	address := "127.0.0.1:" + strconv.Itoa(port)
-	switch id {
-	case "ntfy":
-		return []string{"serve", "--config", filepath.Join(dir, "server.yml"), "--listen-http", address}
-	case "olivetin":
-		return []string{"--configdir", dir}
-	case "syncthing":
-		return []string{"serve", "--home=" + dir, "--gui-address=" + address, "--no-browser", "--no-restart", "--no-upgrade"}
-	case "beszel":
-		return []string{"serve", "--http", address}
-	case "filebrowser":
-		return []string{"--config", filepath.Join(dir, "filebrowser.json"), "--database", filepath.Join(dir, "filebrowser.db"),
-			"--root", filepath.Join(dir, "files"), "--address", "127.0.0.1", "--port", strconv.Itoa(port), "--disableExec"}
-	case "ai":
-		return []string{"serve"}
-	default:
+	spec, _ := launchSpec(id)
+	if spec.args == nil {
 		return []string{}
 	}
+	return spec.args(dir, serveLoopback(port), port)
 }
 
 // Use a separate data directory per tool and port. Do not overwrite an
@@ -202,7 +182,7 @@ func (s *Server) toolProgram(id string, port int) (Program, error) {
 	if port == 0 {
 		port = spec.port
 	}
-	if port < 1024 || !validPort(port) || port == s.port || id == "olivetin" && (port == 1338 || port == 1340 || port == 1341) {
+	if port < 1024 || !validPort(port) || port == s.port || slices.Contains(spec.reserved, port) {
 		return Program{}, errors.New("请选择空闲的非保留端口（1024 至 65535）")
 	}
 	root := s.toolsRoot()

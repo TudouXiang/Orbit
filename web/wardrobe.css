@@ -7,7 +7,7 @@ html.wardrobe-open dialog:has(#wardrobe) {
   position: fixed;
   inset: auto 0 clamp(10px, 3dvh, 32px);
   margin: 0 auto;
-  width: min(780px, calc(100% - 24px));
+  width: min(904px, calc(100% - 24px));
   border-radius: 21px;
   border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
   box-shadow:
@@ -132,26 +132,16 @@ dialog:has(#wardrobe) .dialogTitle {
   dialog:has(#wardrobe) form {
     padding: 9px 13px 13px;
   }
-  .wardrobe-strip {
-    gap: 8px;
-  }
   .wardrobe-strip button {
     font-size: 12px;
   }
   .wardrobe-strip [aria-checked='true'] span:before {
     display: none;
   }
-  .wardrobe-strip canvas {
-    aspect-ratio: 1.4;
-    object-fit: cover;
-  }
 }
 @media (max-width: 380px) {
   .wardrobe-lights button {
     padding-inline: 6px;
-  }
-  .wardrobe-strip canvas {
-    aspect-ratio: 0.96;
   }
 }
 
@@ -264,6 +254,74 @@ html[data-wardrobe='coast'][data-wardrobe-light='day'] {
   --dim: #546f80;
   --violet: #006a8f;
   --button: #056a8b;
+}
+
+/* Warm sandstone for the canyon and a cooler plum at moonrise. */
+html[data-wardrobe='drift'] {
+  --bg: #241d2b;
+  --panel: #332737;
+  --sub: #e6d4cd;
+  --dim: #c4aebb;
+  --violet: #ffaf84;
+  --button: #ffba8c;
+  --button-fg: #442425;
+  --green: #80d9ba;
+  --edge: 16px;
+}
+html[data-wardrobe='drift'][data-wardrobe-light='day'] {
+  --bg: #fff7ec;
+  --panel: #fffdf7;
+  --input: #f5eadd;
+  --fg: #41251e;
+  --sub: #64443b;
+  --dim: #80574b;
+  --violet: #af4022;
+  --button: #af4022;
+  --button-fg: #fff;
+  --green: #0b705c;
+}
+[data-wardrobe='drift'] :is(.hostname > button, h1, .logo) {
+  letter-spacing: 0.015em;
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  font-weight: 600;
+}
+[data-wardrobe='drift'] .card .tile {
+  border-radius: 50%;
+}
+[data-wardrobe='drift'] .bar > div {
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent), #fdb26d));
+}
+html[data-wardrobe='tide'] {
+  --bg: #04253a;
+  --panel: #0e354c;
+  --fg: #f0fffe;
+  --sub: #c0e2ed;
+  --dim: #94bfce;
+  --violet: #64e4dd;
+  --button: #66e6dc;
+  --button-fg: #04373f;
+  --green: #8de5b0;
+  --edge: 22px;
+}
+html[data-wardrobe='tide'][data-wardrobe-light='night'] {
+  --bg: #070f24;
+  --panel: #0f2240;
+  --sub: #c2d6f8;
+  --dim: #98b5d9;
+  --violet: #96d8ff;
+  --button: #99d7ff;
+  --button-fg: #0b2038;
+}
+html[data-wardrobe='tide'] .card .tile {
+  border-radius: 40% 50% 50% 50%;
+  box-shadow: inset 0 1px 3px #ffffff70, 0 4px 16px #00121e45;
+}
+html[data-wardrobe='tide'] .hero:not(.immersive) .bar > div {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+[data-wardrobe='tide'] .hero:not(.immersive) .ip {
+  border-color: color-mix(in srgb, var(--violet) 28%, transparent);
 }
 
 [data-wardrobe] #silk {
@@ -1016,5 +1074,96 @@ html[data-wardrobe] .immersive {
   }
   [data-wardrobe] .hero:not(.immersive) #machine {
     padding-top: 115px;
+  }
+}
+
+/* The mobile picker stays one row high. The next swatch peeks in at
+   the edge, and keyboard selection scrolls the chosen scene into view. */
+@media (max-width: 700px) {
+  html.wardrobe-open dialog:has(#wardrobe) {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: calc(100% - 16px);
+    border-radius: 24px;
+  }
+  .wardrobe-strip {
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin-inline: -5px;
+    padding: 5px;
+    scroll-padding: 5px;
+    gap: 12px;
+  }
+  .wardrobe-strip button {
+    flex: 0 0 clamp(62px, 18vw, 100px);
+    scroll-snap-align: center;
+    gap: 5px;
+  }
+  .wardrobe-strip canvas {
+    border-radius: 11px;
+    aspect-ratio: 1.52;
+    object-fit: cover;
+  }
+  .wardrobe-foot {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+  .wardrobe-lights,
+  .wardrobe-lights button,
+  .wardrobe-foot .primary {
+    border-radius: 24px;
+  }
+  .wardrobe-lights button {
+    height: 34px;
+  }
+  .wardrobe-foot .primary {
+    height: 40px;
+  }
+  [data-motion='full'] .wardrobe-strip button:active canvas {
+    transform: scale(0.945);
+  }
+  [data-wardrobe='drift'] .hero:not(.immersive) .wardrobe-art {
+    object-position: 70% 48%;
+  }
+  [data-wardrobe='tide'] .hero:not(.immersive) .wardrobe-art {
+    object-position: 71% 50%;
+  }
+  /* Keep filtering on small control surfaces, never on list rows or the
+     full-screen backdrop. The thin inner highlight works without blur. */
+  html[data-surface='glass'].wardrobe-open dialog:has(#wardrobe) {
+    background:
+      linear-gradient(138deg, #ffffff18, transparent 36%, #ffffff0a),
+      color-mix(in srgb, var(--panel) 85%, transparent);
+    box-shadow: inset 0 1px 0 #fff4, inset 0 -1px 0 #ffffff13, 0 12px 36px #0207163b;
+    backdrop-filter: blur(17px) saturate(142%);
+  }
+  html[data-surface='glass'][data-wardrobe] :is(.hero:not(.immersive) .ip, .toolbar .search, #views) {
+    background: linear-gradient(135deg, #ffffff1a, transparent 55%, #ffffff08), var(--frost);
+    backdrop-filter: blur(10px) saturate(138%);
+    box-shadow: var(--rim);
+  }
+  html[data-surface='glass'][data-wardrobe] .toolbar .search:focus-within {
+    box-shadow: var(--rim), 0 0 0 3px var(--tint);
+  }
+}
+@media (max-width: 480px) {
+  [data-wardrobe='tide'] .hero:not(.immersive):before,
+  [data-wardrobe='drift'] .hero:not(.immersive):before {
+    background:
+      linear-gradient(90deg, var(--bg), color-mix(in srgb, var(--bg) 87%, transparent) 38%, transparent 71%),
+      linear-gradient(var(--bg) 26%, transparent 46%, transparent 66%, var(--bg) 86%);
+  }
+}
+@media (max-width: 374px) {
+  html[data-wardrobe='tide'] #machine .meta span {
+    text-shadow: 0 1px 3px var(--bg);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-surface='glass'].wardrobe-open dialog:has(#wardrobe),
+  html[data-surface='glass'][data-wardrobe] :is(.hero:not(.immersive) .ip, .toolbar .search, #views) {
+    backdrop-filter: none;
+    background: var(--panel);
   }
 }

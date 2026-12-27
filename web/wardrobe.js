@@ -3,11 +3,16 @@
 const wardrobe = (() => {
   const { css, art } = document.currentScript.dataset
   const root = document.documentElement
+  // Only styles with a daytime paper color use light controls.
+  const paper = {
+    ink: '#f8f6ef', coast: '#f5fafb', pine: null, metro: null, space: null,
+    drift: '#fff7ec', tide: null,
+  }
   let gallery, loading, timer
   function customized() {
     try {
       const saved = JSON.parse(localStorage.getItem('orbitWardrobe'))
-      if (['ink', 'coast', 'pine', 'metro', 'space'].includes(saved?.style)) return saved
+      if (Object.hasOwn(paper, saved?.style)) return saved
     } catch {
       return null
     }
@@ -28,7 +33,6 @@ const wardrobe = (() => {
     const night =
       localStorage.orbitAutoSky === '1' ? hour < 6 || hour >= 20 : localStorage.orbitSky === 'night'
     const light = initial.light === 'day' || (initial.light !== 'night' && !night)
-    const paper = { ink: '#f8f6ef', coast: '#f5fafb' }
     root.style.background = (light && paper[initial.style]) || '#10111b'
     timer = setTimeout(reveal, 2500)
     for (const [as, href] of [
@@ -52,7 +56,7 @@ const wardrobe = (() => {
       })
     loading = Promise.all([fetchAsset(sheet), fetchAsset(script)])
       .then(() => {
-        gallery = wardrobeGallery()
+        gallery = wardrobeGallery(paper)
         gallery.init()
         window.removeEventListener('storage', onStorage)
         return gallery

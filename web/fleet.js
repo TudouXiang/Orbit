@@ -23,7 +23,7 @@ const fleet = (() => {
       minute: '2-digit',
       hour12: false,
     })
-  let host, controller, timer, data, pending
+  let host, controller, timer, data, pending, nodes
   const request = (path, body) => api('fleet' + path, body, controller.signal)
   const button = (action, text, glyph, cls = '', name = text) =>
     `<button type="button" data-fleet="${action}" class="${cls}" title="${esc(name)}" aria-label="${esc(name)}">${glyph ? icon(glyph, 16) : ''}${esc(text)}</button>`
@@ -34,19 +34,21 @@ const fleet = (() => {
     host.classList.add('fleet')
     controller = new AbortController()
     host.addEventListener('click', click, { signal: controller.signal })
-    document.addEventListener(
-      'visibilitychange',
-      () => {
-        if (!document.hidden) refresh()
-      },
-      { signal: controller.signal },
-    )
-    timer = setInterval(() => {
-      if (!document.hidden && !modal.open && !data?.locked) refresh()
-    }, 15000)
+    document.addEventListener('visibilitychange', poll, { signal: controller.signal })
+    timer = setInterval(poll, 15000)
     return refresh()
   }
+  function poll() {
+    if (document.hidden || modal.open || data?.locked) return
+    refresh()
+    if (nodes && !nodes.busy) loadNodes()
+  }
+  function clearNodes() {
+    nodes?.loading?.abort()
+    nodes = null
+  }
   function hide() {
+    clearNodes()
     controller?.abort()
     clearInterval(timer)
     host = data = pending = null
@@ -148,6 +150,7 @@ const fleet = (() => {
         : '周' + sorted.map((n) => week[n]).join('、')
   }
   function paint() {
+    if (data.locked) clearNodes()
     const list = data.devices || []
     const active = document.activeElement?.closest('[data-fleet]')
     const uid = active?.closest('[data-id]')?.dataset.id
@@ -179,6 +182,7 @@ const fleet = (() => {
       : data.locked
         ? ''
         : [
+            button('nodes', nodes ? '收起跨设备服务' : '跨设备服务', 'monitor', 'soft'),
             button('mobile', data.mobile ? '手机入口已启用' : '手机入口', 'link', 'fleet-quiet'),
             state.platform === 'windows'
               ? button(
@@ -193,6 +197,7 @@ const fleet = (() => {
     host.innerHTML = `<div class="fleet-heading"><h2>我的设备 ${list.length ? `<small>${count} / ${list.length} 可达</small>` : ''}</h2><div>${actions}</div></div>
       ${data.warning ? `<p class="fleet-warning" role="alert">${esc(data.warning)}</p>` : ''}
       ${data.pending ? `<p class="fleet-warning">本机将在 ${clock(data.pending)} 关机 ${button('cancel', '取消关机', 'close', 'soft')}</p>` : ''}
+      ${nodes ? '<section class="fleet-nodes" aria-label="跨设备服务"></section>' : ''}
       <div class="fleet-list">${body}</div>
       ${list.length ? `<p class="fleet-note">只检测已设置的端口。未响应时，设备可能仍在运行。${list.some((d) => d.at) ? '定时唤醒按控制端时间 ' + esc(data.zone) + ' 执行。' : ''}</p>` : ''}
       ${
@@ -206,6 +211,7 @@ const fleet = (() => {
               .join('')}</div>`
           : ''
       }`
+    if (nodes) paintNodes()
     if (focus) {
       const parent = uid ? host.querySelector(`[data-id="${CSS.escape(uid)}"]`) : host
       parent?.querySelector(`[data-fleet="${focus}"]`)?.focus({ preventScroll: true })
@@ -219,7 +225,8 @@ const fleet = (() => {
     const action = b.dataset.fleet
     b.disabled = true
     try {
-      if (action === 'refresh') await refresh(true)
+      if (!mobile && !data.locked && action.startsWith('node')) await nodeClick(action, b)
+      else if (action === 'refresh') await refresh(true)
       else if (action === 'unlock') await access(() => {})
       else if (action === 'logout') fleetSignIn()
       else if (action === 'add' || action === 'edit') edit(d)
@@ -246,6 +253,204 @@ const fleet = (() => {
       }
     } finally {
       b.disabled = false
+    }
+  }
+
+  // Discover on demand. Fetch only the selected machine, even in a large tailnet.
+  const serviceOps = { start: '启动', restart: '重启', stop: '停止' }
+  const serviceStates = {
+    running: '运行中',
+    stopped: '已停止',
+    starting: '启动中',
+    stopping: '停止中',
+  }
+  const nodeName = (peer) => peer.dns.split('.')[0]
+  const matchedDevice = (peer) => data.devices?.find((d) => d.ip === peer.ip)
+
+  function nodeRows(report) {
+    const rows = report.services || []
+    const row = (s) => {
+      const ops = Object.keys(serviceOps)
+        .filter((op) => s.actions?.includes(op))
+        .map((op) =>
+          button('node-' + op, serviceOps[op], '', 'fleet-quiet', serviceOps[op] + ' ' + s.name),
+        )
+      return `<div class="fleet-svc" data-service="${esc(s.port)}">
+        <strong>${esc(s.name)}</strong><small>${esc(s.port)}</small>
+        <span class="fleet-status ${s.state === 'running' ? 'is-up' : ''}">${Object.hasOwn(serviceStates, s.state) ? serviceStates[s.state] : '未知'}</span>
+        <div class="fleet-buttons">${ops.join('') || '<small>仅查看</small>'}</div>
+      </div>`
+    }
+    return rows.length
+      ? rows.map(row).join('')
+      : '<p class="fleet-note">这台设备还没有保存服务。</p>'
+  }
+  function nodeUsage(report) {
+    const meters = report.metrics || {}
+    const usage = (key) => (Number.isFinite(meters[key]) ? Math.round(meters[key]) + '%' : '—')
+    const at = new Date(report.collectedAt).toLocaleTimeString('zh-CN', { hour12: false })
+    return `<div class="fleet-node-usage"><strong>${esc(report.host)}</strong>
+      <span>${esc(meters.os)}</span><span>CPU ${usage('cpu')}</span><span>内存 ${usage('memory')}</span>
+      <span>磁盘 ${usage('disk')}</span><time>${esc(at)} 更新</time></div>`
+  }
+  function paintNodes() {
+    const panel = host?.querySelector('.fleet-nodes')
+    if (!panel || !nodes) return
+    const { id, peers, report, error, notice, loading } = nodes
+    const current = peers.find((p) => p.id === id)
+    const saved = current && matchedDevice(current)
+    // A normal poll changes only the counters and timestamp. Keep existing
+    // tabs, focus and all unchanged service controls in the document.
+    panel.setAttribute('aria-busy', String(!!loading))
+    const layout = JSON.stringify([
+      id,
+      peers,
+      saved?.id,
+      saved?.canWake,
+      error,
+      notice,
+      report?.services,
+    ])
+    if (panel.nodeLayout === layout) {
+      if (report) panel.querySelector('.fleet-node-usage').outerHTML = nodeUsage(report)
+      return
+    }
+    panel.nodeLayout = layout
+    const selector = (p) =>
+      `<button type="button" data-fleet="node-select" data-node="${esc(p.id)}"
+        aria-pressed="${p.id === id}" title="${esc(p.dns)} · ${esc(p.ip)}">
+        <i class="${p.online ? 'is-up' : ''}"></i>${esc(nodeName(p))}${p.online ? '' : ' · 离线'}</button>`
+    let head = `<div class="fleet-node-picker"><div class="fleet-node-options" role="group" aria-label="选择设备">
+      ${selector({ id: 'local', online: true, dns: '本机', ip: state.host || '' })}
+      ${peers.map(selector).join('')}</div>
+      <div class="fleet-buttons">${button('node-refresh', '', 'refresh', 'fleet-icon', '刷新设备和服务')}</div></div>`
+    if (notice) head += `<p class="fleet-warning" role="alert">${esc(notice)}</p>`
+    if (current)
+      head += `<div class="fleet-node-address">
+        <span>${esc(current.dns)} · ${esc(current.ip)}</span>
+        <div class="fleet-buttons" data-id="${esc(saved?.id)}">${
+          saved?.canWake
+            ? button('wake', '唤醒', 'power', 'soft')
+            : button('node-setup', '设置唤醒', 'power', 'fleet-quiet')
+        }</div></div>`
+    const note = current && !current.online ? '设备离线，恢复连接后会自动更新。' : '正在读取服务…'
+    const body = error
+      ? `<p class="fleet-warning" role="alert">${esc(error)}</p>`
+      : report
+        ? nodeUsage(report) + nodeRows(report)
+        : `<p class="fleet-note">${note}</p>`
+    const active = document.activeElement
+    const focus = panel.contains(active) ? active.dataset : null
+    const port = active?.closest('[data-service]')?.dataset.service
+    const left = panel.querySelector('.fleet-node-options')?.scrollLeft || 0
+    panel.innerHTML =
+      head +
+      body +
+      '<p class="fleet-note">仅连接所选设备的 Orbit。对方需启用本人账号的 Tailscale HTTPS 入口（9780）。</p>'
+    panel.querySelector('.fleet-node-options').scrollLeft = left
+    if (focus?.fleet) {
+      const scope = port ? panel.querySelector(`[data-service="${CSS.escape(port)}"]`) : panel
+      const match = focus.node
+        ? `[data-node="${CSS.escape(focus.node)}"]`
+        : `[data-fleet="${focus.fleet}"]`
+      scope?.querySelector(match)?.focus({ preventScroll: true })
+    }
+  }
+  async function loadNodes(fresh = false) {
+    const view = nodes
+    if (!view || view.loading || view.busy) return
+    const load = (view.loading = new AbortController())
+    const local = view.id === 'local'
+    const selected = () => view.peers.find((p) => p.id === view.id)
+    const read = () =>
+      api('fleet/nodes', { id: view.id, action: 'status' }, load.signal).then(
+        (reply) => ({ report: reply.report, error: '' }),
+        (err) => ({ report: null, error: err.message }),
+      )
+    // Avoid a second round trip on node switches. In the steady state, only
+    // re-check the full list every minute, and poll offline peers more often.
+    const status = !fresh && (local || selected()?.online) ? read() : null
+    try {
+      const maxAge = local || selected()?.online ? 55000 : 12000
+      if (fresh || !view.listedAt || Date.now() - view.listedAt >= maxAge) {
+        try {
+          const list = await api('fleet/nodes' + (fresh ? '?fresh=1' : ''), undefined, load.signal)
+          if (nodes !== view) return
+          view.peers = list.peers || []
+          view.listedAt = Date.now()
+          view.notice = view.peers.length ? '' : '当前没有其他本人设备。'
+          paintNodes()
+        } catch (e) {
+          if (nodes !== view) return
+          view.notice = e.message
+          if (!local) {
+            load.abort()
+            view.report = null
+            view.error = '无法确认所选设备，请刷新。'
+            return
+          }
+        }
+      }
+      if (!local && !selected()?.online) {
+        load.abort()
+        view.report = null
+        view.error = selected() ? '' : '所选设备已变化，请重新选择。'
+        return
+      }
+      Object.assign(view, await (status || read()))
+      if (view.error) view.listedAt = 0
+    } finally {
+      view.loading = null
+      if (nodes === view) paintNodes()
+    }
+  }
+  function selectNode(view, id, fresh = false) {
+    view.loading?.abort()
+    nodes = { id, peers: view.peers, listedAt: view.listedAt, notice: view.notice }
+    paintNodes()
+    return loadNodes(fresh)
+  }
+  async function nodeClick(action, b) {
+    if (action === 'nodes') {
+      if (nodes) clearNodes()
+      else nodes = { id: 'local', peers: [] }
+      paint()
+      if (nodes) await loadNodes()
+      return
+    }
+    const view = nodes
+    if (!view || view.busy) return
+    if (action === 'node-select') return selectNode(view, b.dataset.node)
+    if (action === 'node-refresh') return selectNode(view, view.id, true)
+    const peer = view.peers.find((p) => p.id === view.id)
+    if (action === 'node-setup' && peer) {
+      return edit(matchedDevice(peer) || { ip: peer.ip, name: nodeName(peer) })
+    }
+    const op = action.slice(5)
+    const port = Number(b.closest('[data-service]')?.dataset.service)
+    const svc = view.report?.services.find((s) => s.port === port)
+    if (!Object.hasOwn(serviceOps, op) || !svc?.actions?.includes(op)) return
+    const cmd = { id: view.id, action: op, port, revision: svc.revision }
+    const label = serviceOps[op]
+    view.busy = true
+    try {
+      const { ticket } = await request('/nodes', cmd)
+      if (nodes !== view || modal.open) return
+      form(
+        label + '服务',
+        `<p>确认在「${esc(peer?.dns || '本机')}」${label}「${esc(svc.name)}」？</p>
+        <p>端口 ${esc(port)} · 请在 60 秒内确认。${op === 'start' ? '' : '现有连接可能中断。'}</p>`,
+        '确认' + label,
+        async () => {
+          if (nodes !== view) throw Error('设备已切换，请重新操作。')
+          await request('/nodes', { ...cmd, ticket })
+          if (nodes === view) selectNode(view, view.id)
+          return svc.name + ' 已' + label
+        },
+        op !== 'start',
+      )
+    } finally {
+      view.busy = false
     }
   }
 
@@ -314,7 +519,11 @@ const fleet = (() => {
           at: f.get('at'),
           days: f.getAll('day').map(Number),
         }
-        await request('/save', { device, pairing: f.get('pairing').trim(), unpair: f.has('unpair') })
+        await request('/save', {
+          device,
+          pairing: f.get('pairing').trim(),
+          unpair: f.has('unpair'),
+        })
         await refresh(true)
         return '设备已保存'
       },
@@ -406,7 +615,8 @@ const fleet = (() => {
     const link = 'https://' + esc(m.host) + '/'
     const btn = (op, text, style = 'soft') =>
       `<button type="button" data-portal="${op}" class="${style}">${text}</button>`
-    let current, busy = false
+    let current,
+      busy = false
     function paint(message = '') {
       if (!node.isConnected) return
       const available = current?.state === 'free' && !revoked
@@ -414,7 +624,7 @@ const fleet = (() => {
       const manual = current?.state === 'manual'
       if (disable) disable.disabled = !current?.canDisable || busy
       node.innerHTML = `
-        <div class="fleet-serve-line"><strong>Tailscale Serve</strong><span>${revoked ? '令牌已撤销' : ({owned:'已共享', manual:'手动共享', free:'未共享', blocked:'暂不可用'})[current?.state] || '待核对'}</span></div>
+        <div class="fleet-serve-line"><strong>Tailscale Serve</strong><span>${revoked ? '令牌已撤销' : { owned: '已共享', manual: '手动共享', free: '未共享', blocked: '暂不可用' }[current?.state] || '待核对'}</span></div>
         <p role="status">${esc(message || current?.message || '正在核对当前规则…')}</p>
         ${!revoked ? `<span class="fleet-url">${link}</span>` : ''}
         <div class="fleet-serve-buttons">
@@ -434,10 +644,18 @@ const fleet = (() => {
     async function run(op) {
       if (busy) return
       busy = true
-      paint(({open:'正在发布并检查 HTTPS…', close:'正在关闭并核对规则…', revoke:'正在撤销令牌…'})[op] || '正在核对当前规则…')
+      paint(
+        { open: '正在发布并检查 HTTPS…', close: '正在关闭并核对规则…', revoke: '正在撤销令牌…' }[
+          op
+        ] || '正在核对当前规则…',
+      )
       let message = ''
       try {
-        current = await request('/serve', { id, op, confirm: ['open','close','revoke'].includes(op) })
+        current = await request('/serve', {
+          id,
+          op,
+          confirm: ['open', 'close', 'revoke'].includes(op),
+        })
         if (op === 'revoke') {
           revoked = true
           refresh(true)
@@ -460,11 +678,12 @@ const fleet = (() => {
       const prompts = {
         open: `在 HTTPS ${port} 共享设备页，允许 ${m.login} 凭专用令牌操作设备。关闭浏览器后共享仍会保留。`,
         close: '只移除本入口创建的规则。保留本机监听和令牌，以后可再次共享。',
-        revoke: '立即拒绝手机访问，保留监听以避免规则悬空。撤销后需停用并重新配置入口才能获取新令牌。',
+        revoke:
+          '立即拒绝手机访问，保留监听以避免规则悬空。撤销后需停用并重新配置入口才能获取新令牌。',
       }
       if (disable) disable.disabled = true
       const group = node.querySelector('.fleet-serve-buttons')
-      group.innerHTML = `<p>${esc(prompts[op])}</p>${btn('cancel','取消')}${btn('confirm-'+op,({open:'确认开启',close:'确认关闭',revoke:'确认撤销'})[op],'primary')}`
+      group.innerHTML = `<p>${esc(prompts[op])}</p>${btn('cancel', '取消')}${btn('confirm-' + op, { open: '确认开启', close: '确认关闭', revoke: '确认撤销' }[op], 'primary')}`
       group.querySelector('button').focus()
     }
     run('status')
@@ -520,7 +739,9 @@ const fleet = (() => {
           ? {
               mobile: {
                 host:
-                  f.get('host').trim().toLowerCase().replace(/\.$/, '') + ':' + Number(f.get('https')),
+                  f.get('host').trim().toLowerCase().replace(/\.$/, '') +
+                  ':' +
+                  Number(f.get('https')),
                 login: f.get('login').trim(),
               },
             }

@@ -39,7 +39,8 @@ func (d *healthMonitor) overview() ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	cases := make([]caseIndex, 0, len(d.book.Cases))
-	for _, c := range d.book.Cases {
+	for i := range d.book.Cases {
+		c := &d.book.Cases[i]
 		cases = append(cases, caseIndex{c.ID, c.Label, c.Port, c.At, c.End, c.Closed, c.Cause, c.Note != "", c.Analysis != ""})
 	}
 	return json.Marshal(map[string]any{"rules": d.book.Rules, "checks": d.readings, "cases": cases, "warning": d.warning, "samples": d.samples})
@@ -54,6 +55,7 @@ func (d *healthMonitor) lookup(id string) (incident, error) {
 	c := d.book.Cases[i]
 	// Append-only buffers may grow during evidence collection.
 	c.Samples = slices.Clone(c.Samples)
+	c.Milestones = slices.Clone(c.Milestones)
 	c.Actions = slices.Clone(c.Actions)
 	c.Evidence = slices.Clone(c.Evidence)
 	return c, nil
@@ -102,8 +104,9 @@ func (d *healthMonitor) similar(c incident) []map[string]string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var out []map[string]string
-	for _, v := range d.book.Cases {
-		if v.ID != c.ID && v.Note != "" && v.Port == c.Port && v.Label == c.Label {
+	for i := range d.book.Cases {
+		v := &d.book.Cases[i]
+		if v.ID != c.ID && v.Note != "" && v.Port == c.Port && v.Label == c.Label && !d.hasGuide(v.ID) {
 			out = append(out, map[string]string{"note": v.Note, "when": time.Unix(v.At, 0).Local().Format("2006-01-02 15:04")})
 			if len(out) == 3 {
 				break
@@ -132,13 +135,16 @@ func (s *Server) healthAPI(w http.ResponseWriter, r *http.Request) {
 			go func() { vitals <- readVitals(ctx) }()
 			evidence := d.evidence(ctx, "", time.Now().Add(-time.Hour))
 			orbitReply(w, map[string]any{"facts": <-vitals, "logs": evidence}, nil)
+		case "/library":
+			d.library.serve(w, r, 30*time.Second, d.guideJSON)
 		case "/case":
 			c, e := d.lookup(r.URL.Query().Get("id"))
 			if e != nil {
 				orbitReply(w, nil, e)
 				return
 			}
-			orbitReply(w, map[string]any{"item": c, "similar": d.similar(c), "prompt": anonymized(c)}, nil)
+			saved, suggestions := d.guidesFor(c)
+			orbitReply(w, map[string]any{"item": c, "similar": d.similar(c), "prompt": anonymized(c), "guide": saved, "suggestions": suggestions}, nil)
 		case "/inspect":
 			port, _ := strconv.Atoi(r.URL.Query().Get("port"))
 			s.inspectPort(w, r, port)
@@ -159,6 +165,8 @@ func (s *Server) healthAPI(w http.ResponseWriter, r *http.Request) {
 	case "save", "pause", "resume", "remove":
 		id, err := s.changeRule(a.Rule, a.Op)
 		orbitReply(w, map[string]string{"id": id}, err)
+	case "guide", "remove-guide":
+		orbitReply(w, true, d.changeGuide(a))
 	case "note":
 		orbitReply(w, true, d.annotate(a.ID, strings.TrimSpace(a.Text), false))
 	case "delete":

@@ -74,4 +74,4 @@ if __name__=='__main__':
         b=pw.chromium.launch(channel='chrome',headless=True)
         try:exercise(b,*server,args.shots)
         finally:b.close()
-    print('PASS: 6 styles x 7 sections x 5 widths, sample host, no writes')
+    print(f'PASS: {len(STYLES)} styles x {len(TABS)} sections x 5 widths, sample host, no writes')

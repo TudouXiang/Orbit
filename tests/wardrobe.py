@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 BASE = "http://orbit.test/"
-STYLES = ("original", "ink", "coast", "pine", "metro", "space")
+STYLES = ("original", "ink", "coast", "pine", "metro", "space", "drift", "tide")
 WIDTHS = (320, 360, 390, 480, 600, 700, 768, 781, 900, 930, 1024, 1180, 1240, 1366, 1440, 1920)
 SERVICES = (
     ("Paseo", 6767, "paseo"),
@@ -139,6 +139,32 @@ def benchmark(browser):
     return {"raw": raw, "median": {k: round(median(v), 3) for k, v in raw.items()}}
 
 
+def preview_canvases(browser):
+    """Count newly allocated drawing surfaces on a cold mobile preview."""
+    page, errors = session(browser, "reduce")
+    page.set_viewport_size(dict(width=390, height=844))
+    result = page.evaluate("""async () => {
+      const original = HTMLCanvasElement.prototype.getContext
+      const samples = new Set()
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        if(!this.isConnected || this.closest('#wardrobe')) samples.add(this)
+        return original.apply(this, args)
+      }
+      try {
+        await wardrobe.show()
+        return {
+          screens: [...samples].filter(c => c.width === 1600 && c.height === 400).length,
+          pixels: [...samples].reduce((sum,c) => sum + c.width*c.height, 0),
+        }
+      } finally {
+        HTMLCanvasElement.prototype.getContext = original
+      }
+    }""")
+    assert not errors, errors
+    page.close()
+    return result
+
+
 def appearance(browser, out, shots):
     page, errors = session(browser, "reduce")
     style = lambda: page.evaluate("document.documentElement.dataset.wardrobe || 'original'")
@@ -165,6 +191,11 @@ def appearance(browser, out, shots):
     assert gallery == ["/wardrobe-art.js", "/wardrobe.css", "/wardrobe.js"], gallery
     (out / "requests.json").write_text(json.dumps({"initial":initial,"chooser":gallery},indent=2),encoding="utf8")
     assert page.locator("[data-outfit]").count() == len(STYLES)
+    assert page.locator("[data-outfit] canvas").evaluate_all("""list=>list.every(c=>{
+        const g = c.getContext('2d')
+        const [r,g0,b] = g.getImageData(120,55,1,1).data
+        return r+g0+b > 0
+    })"""), "empty scene thumbnail"
     page.keyboard.press("ArrowRight")
     assert style() == "ink"
     shot("chooser")
@@ -221,7 +252,18 @@ def appearance(browser, out, shots):
     size(320, 610)
     opened()
     assert page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth")
+    def selected_visible():
+        return page.evaluate("""()=>{
+          const clip=document.querySelector('.wardrobe-strip').getBoundingClientRect()
+          const btn=document.querySelector('[data-outfit][aria-checked=true]').getBoundingClientRect()
+          return btn.left>=clip.left && btn.right<=clip.right
+        }""")
     shot("chooser-mobile")
+    assert selected_visible()
+    page.keyboard.press("Home")
+    assert selected_visible()
+    page.keyboard.press("ArrowLeft")
+    assert style() == STYLES[-1] and selected_visible()
     page.keyboard.press("Home")
     page.keyboard.press("Enter")
     idle()
@@ -288,16 +330,21 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(channel="chrome", headless=True)
         data = benchmark(browser)
         data["browser"] = browser.version
+        data["canvases"] = preview_canvases(browser)
+        assert data["canvases"]["screens"] == 0, "picker rendered unselected full-size panoramas"
         (out / "timings.json").write_text(json.dumps(data, indent=2), encoding="utf8")
         print(data["median"], flush=True)
         appearance(browser, out, args.shots)
         browser.close()
     print("PASS: lazy versioned assets, saved style on first visible frame, "
-          "keyboard, preview, cancellation, persistence, 6 styles, day/night, "
+          "keyboard, preview, cancellation, persistence, 8 styles, day/night, "
           "16 widths, settings, Ctrl+K, reduced motion, immersive clock, no writes")
     if args.name == "after" and (args.dir / "before/timings.json").exists():
         before = json.loads((args.dir / "before/timings.json").read_text(encoding="utf8"))
         labels = {"switches": "切换风格", "light": "切换明暗", "opening": "打开预览"}
         report = [dict(name=title, before=before["median"][key], after=data["median"][key], unit="ms", better="lower")
                   for key, title in labels.items()]
+        if "canvases" in before:
+            report.append(dict(name="首次打开手机预览的画布总像素", before=before["canvases"]["pixels"],
+                               after=data["canvases"]["pixels"], unit="px", better="lower"))
         (args.dir / "benchmark.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8")

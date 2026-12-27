@@ -162,3 +162,90 @@
 dialog label[hidden] {
   display: none !important;
 }
+
+.diag-title,
+.diag-library,
+dialog:has(.diag-text) .dialogTitle,
+dialog:has(.diag-text) .lab-summary {
+  overflow-wrap: anywhere;
+}
+.diag-library .diag-title {
+  padding: 15px 0;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.diag-library .diag-title:hover {
+  color: var(--violet);
+}
+.diag-library .diag-title > span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.diag-shots {
+  width: 100%;
+  border-spacing: 0;
+  margin-top: 15px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.diag-shots td,
+.diag-shots th {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.diag-shots th:first-child {
+  text-align: left;
+}
+.diag-shots th {
+  font-weight: 500;
+}
+.diag-shots time {
+  display: block;
+  font-size: 12px;
+}
+.diag-shots thead,
+.diag-shots time {
+  color: var(--dim);
+}
+.diag-shots tbody tr:last-child {
+  color: var(--violet);
+}
+.diag-trace summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--sub);
+}
+.diag-match .lab-button {
+  margin-left: auto;
+}
+@media (max-width: 560px) {
+  .diag-tools {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .diag-tools .lab-space {
+    display: none;
+  }
+  .diag-tools .lab-button,
+  .diag-buttons .lab-button,
+  dialog:has(.diag-text, .diag-library) .lab-button,
+  .diag-trace summary {
+    min-height: 42px;
+    justify-content: center;
+  }
+  .diag-tools .lab-button {
+    width: 100%;
+    padding-inline: 5px;
+  }
+  .diag-text,
+  .diag-find input,
+  dialog:has(.diag-library) input {
+    font-size: 16px;
+  }
+  .diag-keys {
+    gap: 6px 12px;
+  }
+}

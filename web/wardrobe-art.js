@@ -1,4 +1,4 @@
-function wardrobeGallery() {
+function wardrobeGallery(paper) {
   const styles = {
     original: ['原版', '山湖暮色'],
     ink: ['云岫', '水墨江南 · 宋体排版'],
@@ -6,10 +6,13 @@ function wardrobeGallery() {
     pine: ['松林', '湖畔木屋 · 主机侧栏'],
     metro: ['都会', '霓虹天际线 · 宽幅清单'],
     space: ['星环', '行星与卫星 · 紧凑清单'],
+    drift: ['风旅', '峡谷热气球 · 砂岩暖色'],
+    tide: ['深蓝', '洄游的鲸 · 海水透光'],
   }
   const lighting = { auto: '跟随山景', day: '日景', night: '夜景' }
   const root = document.documentElement
   const key = 'orbitWardrobe'
+  const compact = matchMedia('(max-width: 700px)')
   function read() {
     let prefs
     try {
@@ -25,9 +28,9 @@ function wardrobeGallery() {
   let artwork
   const sky = () => root.dataset.sky || 'dusk'
   const dark = (light) => light === 'night' || (light === 'auto' && sky() === 'night')
-  const focus = { ink: 1178, coast: 1255, pine: 1162, metro: 1136, space: 1158 }
-  // Keep the full-size pictures only while previewing. Between sessions
-  // retain the active scene and small swatches (never over two sets).
+  const focus = { ink: 1178, coast: 1255, pine: 1162, metro: 1136, space: 1158, drift: 1194, tide: 1172 }
+  // Only selected scenes need full-size canvases. On phones keep at most
+  // three while previewing, then retain just the chosen scene and swatches.
   let gallery = null
   let artKey = ''
   const thumbnails = new Map()
@@ -38,18 +41,18 @@ function wardrobeGallery() {
     if (artwork && k === artKey) return artwork
     if (gallery?.has(k)) return gallery.get(k)
     const result = wardrobeLandscape(id, dark(light), sky())
+    while (compact.matches && gallery?.size >= 3) {
+      gallery.delete(gallery.keys().next().value)
+    }
     gallery?.set(k, result)
     return result
   }
   function miniature(id, light) {
     const k = signature(id, light)
     if (!thumbnails.has(k)) {
-      const c = document.createElement('canvas')
-      c.width = 246
-      c.height = 112
-      const image = landscapeFor(id, light)
-      c.getContext('2d').drawImage(image, focus[id] - 374, 20, 748, 341, 0, 0, c.width, c.height)
-      thumbnails.set(k, c)
+      const small = wardrobeLandscape(id, dark(light), sky(), focus[id])
+      small.setAttribute('aria-hidden', 'true')
+      thumbnails.set(k, small)
     }
     return thumbnails.get(k)
   }
@@ -94,10 +97,11 @@ function wardrobeGallery() {
       delete root.dataset.wardrobeLight
       delete root.dataset.wardrobeSurface
     } else {
-      root.dataset.wardrobe = style
-      root.dataset.wardrobeLight = dark(light) ? 'night' : 'day'
-      root.dataset.wardrobeSurface =
-        !dark(light) && (style === 'ink' || style === 'coast') ? 'light' : 'dark'
+      const targetLight = dark(light) ? 'night' : 'day'
+      const surface = targetLight === 'day' && paper[style] ? 'light' : 'dark'
+      if (root.dataset.wardrobe !== style) root.dataset.wardrobe = style
+      if (root.dataset.wardrobeLight !== targetLight) root.dataset.wardrobeLight = targetLight
+      if (root.dataset.wardrobeSurface !== surface) root.dataset.wardrobeSurface = surface
       artwork.className = 'wardrobe-art'
       artwork.setAttribute('aria-hidden', 'true')
       document.querySelector('.hero').prepend(artwork)
@@ -177,27 +181,37 @@ function wardrobeGallery() {
     function refresh(thumbnails = false) {
       buttons.forEach((b) => {
         const id = b.dataset.outfit
-        b.setAttribute('aria-checked', id === pending.style)
-        b.tabIndex = id === pending.style ? 0 : -1
+        const selected = id === pending.style
+        if (b.getAttribute('aria-checked') !== String(selected)) {
+          b.setAttribute('aria-checked', selected)
+          b.tabIndex = selected ? 0 : -1
+        }
         if (!thumbnails) return
         const c = b.querySelector('canvas')
         if (id === 'original') {
-          scene.preview(c, sky() === 'night')
+          if (c.dataset.tone !== sky()) scene.preview(c, sky() === 'night')
+          c.dataset.tone = sky()
           return
         }
-        c.getContext('2d').drawImage(miniature(id, pending.light), 0, 0)
+        c.replaceWith(miniature(id, pending.light))
       })
       for (const b of switches) {
         b.disabled = pending.style === 'original'
         b.setAttribute('aria-pressed', b.dataset.lighting === pending.light)
       }
-      panel.querySelector('small').textContent = styles[pending.style][1]
+      const label = panel.querySelector('small')
+      if (label.textContent !== styles[pending.style][1]) label.textContent = styles[pending.style][1]
+    }
+    function revealSelection() {
+      if (compact.matches)
+        selection().scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
     }
     function pick(id) {
       if (pending.style === id) return
       pending = { ...pending, style: id }
       render(pending)
       refresh()
+      revealSelection()
     }
     for (const b of buttons) b.onclick = () => pick(b.dataset.outfit)
     for (const b of switches)
@@ -237,17 +251,25 @@ function wardrobeGallery() {
     })
     refresh(true)
     selection().focus({ preventScroll: true })
+    revealSelection()
   }
   return { init, show, avatar, current: () => styles[saved.style][0] }
 }
 
 // These panoramas are painted only on demand. The original weather and
 // shooting stars remain in Orbit's existing foreground canvas.
-function wardrobeLandscape(style, night, tone) {
+function wardrobeLandscape(style, night, tone, thumbnailCenter) {
   const canvas = document.createElement('canvas')
-  const W = (canvas.width = 1600),
-    H = (canvas.height = 400)
+  const W = 1600, H = 400
+  canvas.width = thumbnailCenter ? 246 : W
+  canvas.height = thumbnailCenter ? 112 : H
   const g = canvas.getContext('2d', { alpha: false })
+  if (thumbnailCenter) {
+    // Clip and scale the same illustration directly into its swatch. Opening
+    // the picker used to allocate a 1600×400 intermediate for every theme.
+    g.scale(canvas.width / 748, canvas.height / 341)
+    g.translate(374 - thumbnailCenter, -20)
+  }
   let seed = 837
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const { sin, cos, PI, abs } = Math
@@ -936,7 +958,165 @@ function wardrobeLandscape(style, night, tone) {
       oval(x, y, r, r, gradient)
     }
   }
-  ;({ ink: woodcut, coast, pine: forest, metro: skyline, space: planet })[style]()
+  function drift() {
+    const sun = night ? '#fff2cd' : '#fffcdf'
+    box(0, 0, W, H, shade(0, 311, ...(night
+      ? ['#231c3c', '#5e497a', '#d47376', '#ffc883']
+      : ['#89b6c8', '#ffcfaa', '#ffe0a1', '#f9a572'])))
+    if (night) stars(210, 172)
+    const glowColor = night ? '#ffb07c' : '#fff4a3'
+    glow(1010, 159, 142, glowColor)
+    oval(1010, 159, 45, 45, sun)
+    // Horizontal wisps catch the light just above the mesas.
+    for (const [x, y, s] of [[850, 90, 0.72], [975, 171, 0.6], [1370, 72, 1], [1080, 58, 0.3]]) {
+      at(x, y, s, () => {
+        shape('M-125 6 Q-85 -2 -40 0 Q-8 -19 28 -7 Q42 -6 68 1 L144 4 L39 8 L23 6 Z',
+          shade(-12, 10, '#fff4e000', night ? '#ffbfb14f' : '#fffbe1a8'))
+        box(-60, 12, 108, 1.4, '#fff2cb73')
+      })
+    }
+    const hills = night
+      ? ['#b7747b', '#81516b', '#573856', '#35233f', '#21192e']
+      : ['#edab7c', '#d57951', '#ad543d', '#843b32', '#512832']
+    ridge([[0, 218], [791, 194], [856, 209], [930, 186], [1009, 223], [1112, 207],
+      [1166, 217], [1350, 172], [1560, 206], [W, 203]], hills[0], 1.35)
+    function mesa(x, y, scale, color, edge) {
+      at(x, y, scale, () => {
+        shape('M-84 65 L-31 24 -25 3 -13 0 -9 -48 0 -52 38 -51 44 -47 48 -11 65 -9 72 23 113 57 118 106 -84 106Z', color)
+        shape('M-84 65 L-31 24 -25 3 -13 0 -9 -48 0 -52 38 -51 11 -48 7 -39 2 3 -16 9 -21 28Z', edge)
+        shape('M10 -47 L11 -5 17 -12 15 -47 M23 -46 L25 -15 27 -36 31 -49 M-7 14 L4 11 -28 45', '#f9c98153')
+        shape('M18 12 L26 3 64 1 M-22 23 L-9 18 11 18 M23 -29 H42', null, '#ffcba54a', 1.5)
+      })
+    }
+    mesa(887, 202, 0.62, hills[1], hills[0])
+    mesa(1332, 214, 0.56, hills[1], hills[0])
+    ridge([[0, 247], [700, 176], [830, 213], [931, 240], [1080, 249], [1221, 236],
+      [1460, 192], [W, 183]], hills[1], 0.8)
+    // A bright river vanishes in the pass below the balloon.
+    shape('M1035 235 C934 254 1225 253 1142 270 C1081 284 941 274 920 301 L983 305 C985 284 1106 295 1169 274 C1239 249 987 254 1035 235',
+      night ? '#ffb993' : '#ffe8bf')
+    mesa(1373, 216, 1.45, hills[2], hills[1])
+    mesa(1449, 210, 1.88, hills[2], hills[1])
+    ridge([[0, 200], [715, 201], [913, 280], [1075, 316], [1254, 268], [1390, 212],
+      [W, 203]], hills[2], 1.4)
+    shape('M1236 280 L1330 242 1311 259 1391 239 1298 290Z M707 225 L866 273 829 275Z', hills[1])
+    ridge([[0, 205], [718, 246], [840, 302], [1068, 348], [1300, 305], [1432, 249],
+      [W, 224]], hills[3], 1.1)
+    ridge([[0, 266], [704, 301], [865, 356], [1160, 384], [1404, 306], [W, 252]],
+      hills[4], 1.5)
+    function balloon(x, y, size, red, cream) {
+      at(x, y, size, () => {
+        const outline = new Path2D('M-12 84 C-28 59 -72 32 -72 -6 C-72 -91 72 -91 72 -6 C72 32 28 59 12 84Z')
+        for (const side of [-1, 1]) {
+          shape('M'+(side*14)+' 79 L'+(side*7)+' 103 M'+(side*4)+' 80 V100',
+            null, '#6e4334', 1.5)
+        }
+        g.save()
+        g.clip(outline)
+        box(-74, -75, 148, 165, red)
+        for (const flip of [1, -1]) {
+          g.save()
+          g.scale(flip, 1)
+          shape('M5 -70 C27 -47 27 6 4 85 L9 85 C67 -24 43 -63 5 -70 M17 -70 C87 -44 55 22 11 85 L15 86 C73 16 104 -56 17 -70', cream)
+          g.restore()
+        }
+        shape('M-73 3 Q-36 29 0 13 Q35 29 73 3 L73 8 Q35 35 0 19 Q-36 35 -73 8Z', '#d49a56')
+        box(-75, -77, 150, 164, colors(g.createRadialGradient(-60, -39, 0, -60, -39, 132),
+          ['#fff4c975', '#f7a34000', '#66223843', '#38163398']))
+        g.restore()
+        g.strokeStyle = '#ffe6b566'
+        g.stroke(outline)
+        box(-13, 81, 26, 4, '#512637')
+        shape('M-9 99 H9 L7 113 H-7Z', '#502536')
+        box(-10, 99, 20, 3, '#a5542c')
+        if (night) glow(0, 90, 16, '#ffc765')
+      })
+    }
+    balloon(833, 135, 0.32, '#c96441', '#ffe6ab')
+    balloon(1094, 192, 0.22, '#825761', '#ffd595')
+    balloon(1203, 164, 1, night ? '#b33647' : '#d8422b', '#ffedbf')
+    birds(1030, 94, hills[3])
+  }
+  function tide() {
+    const water = night ? ['#11558a', '#0a254f', '#080f28'] : ['#37cfcb', '#096b91', '#032b4d']
+    box(0, 0, W, H, shade(0, H, ...water))
+    glow(1116, 15, 249, night ? '#3e9bee' : '#88f4ec')
+    // Refracted beams share the same surface, then open up with depth.
+    for (let i = 0; i < 20; i++) {
+      const x = 940 + rand()*405, w = rand()**3 * 60 + 4
+      g.beginPath()
+      g.moveTo(x, 0)
+      g.lineTo(x + w, 0)
+      g.lineTo(x + w*2.5 - 115, H)
+      g.lineTo(x - 142, H)
+      g.fillStyle = shade(20, H, i % 2 ? '#c4fefa3d' : '#abf2ff22', '#83edff00')
+      g.fill()
+    }
+    for (let i = 0; i < 175; i++) {
+      const x = 581 + rand()*1060, y = rand()**2 * 58
+      box(x, y, 9 + rand()*47, 0.5 + rand()*2, '#c0ffff57')
+    }
+    for (let i = 0; i < 310; i++) {
+      const x = 530 + rand()*1150, y = rand()*352, r = 0.4 + rand()**4*1.7
+      oval(x, y, r, r, '#d5faff83')
+    }
+    ridge([[0, 100], [624, 159], [890, 224], [994, 282], [1276, 316], [1465, 218],
+      [W, 156]], night ? '#11254890' : '#00527197', 2)
+    function whale(x, y, size, opacity) {
+      at(x, y, size, () => {
+        g.globalAlpha = opacity
+        const back = shade(-44, 72, '#47cdd1', '#184c72', '#0c274c', '#071935')
+        // Pectorals sit below the belly, the near fin overlaps the pleats.
+        shape('M-69 5 Q-94 50 -125 56 Q-115 78 -19 32Z', '#10284c')
+        shape('M-170 -10 Q-177 -32 -149 -42 C-94 -65 -14 -43 47 -14 Q64 -8 78 -15 Q86 -17 79 -5 C103 13 133 33 161 40 L157 49 C108 45 82 38 49 42 C-81 66 -163 23 -170 -10Z', back)
+        shape('M-170 -8 C-109 28 -40 -7 30 19 Q76 37 151 47 C71 33 41 48 -18 49 Q-129 49 -170 -8',
+          shade(3, 50, '#a8edef', '#5fb2cc', '#357595'))
+        shape('M-166 -18 Q-158 -40 -111 -44 Q-59 -51 8 -26 C-46 -45 -122 -64 -163 -30Z', '#a1f3eb')
+        for (let j = 0; j < 7; j++) {
+          shape('M-163 0 Q-118 '+(30+j*4)+' '+(-38+j*7)+' '+(16+j*5), null, '#1d456993', 1.5)
+        }
+        shape('M-37 8 C-22 43 31 101 84 104 Q82 94 66 82 Q30 60 20 23Z', '#77c4d2')
+        shape('M-40 4 Q-5 54 80 102 C68 80 50 76 35 38 Q14 1 -40 4', back)
+        shape('M137 38 Q160 43 165 25 Q180 2 224 9 Q205 18 193 34 L166 46 Q184 56 191 91 Q182 84 158 72 Q147 63 137 38', back)
+        shape('M151 39 Q161 41 168 21 Q185 6 223 8 M152 64 Q159 77 181 83', null, '#79d9df90', 2)
+        oval(-95, -4, 4, 3, '#031332')
+        oval(-96, -5, 1.35, 1.35, '#f8fffd')
+        for (let j = 0; j < 46; j++) {
+          const t = rand()
+          oval(-111 + t*168, -31 + rand()*16 + 32*t*t, 0.8 + rand()*1.8, 0.95, '#86e7f16b')
+        }
+      })
+    }
+    whale(928, 218, 0.38, 0.72)
+    whale(1172, 163, 1, 1)
+    for (let i = 0; i < 39; i++) {
+      const left = i > 20
+      const x = (left ? 802 : 1275) + rand()*181
+      const y = (left ? 66 : 215) + rand()*43 + sin(x*0.03)*17
+      at(x, y, 0.3 + rand()*0.63, () => {
+        shape('M-9 0 Q-2 -6 6 -1 L11 -4 11 4 6 1 Q-2 5 -9 0', left ? '#095075b5' : '#9ff9edb3')
+      })
+    }
+    for (let i = 0; i < 15; i++) {
+      const x = 1009 + rand()*25, y = 65 + rand()*67
+      g.beginPath()
+      g.arc(x, y, 1 + rand()*4, 0, 2 * PI)
+      g.strokeStyle = '#deffffad'
+      g.lineWidth = 1.2
+      g.stroke()
+    }
+    const reef = night ? '#06122e' : '#032a46'
+    ridge([[0, 294], [704, 190], [912, 304], [1242, 357], [1406, 284], [W, 189]], reef, 2.6)
+    for (let i = 0; i < 36; i++) {
+      const x = i < 18 ? 1412 + rand()*186 : 690 + rand()*172
+      const y = i < 18 ? 292 - (x-1412)*0.36 : 220 + (x-690)*0.53
+      at(x, y, 0.27 + rand()*0.94, () => {
+        g.rotate(0.31 - rand()*0.68)
+        shape('M-6 40 Q-4 20 -13 -17 C-24 -52 10 -77 -17 -110 C17 -90 -6 -52 5 -31 Q10 -15 7 40Z', reef)
+      })
+    }
+  }
+  ;({ ink: woodcut, coast, pine: forest, metro: skyline, space: planet, drift, tide })[style]()
   if (!night && tone === 'rose') box(0, 0, W, H, '#ff738b16')
   if (!night && tone === 'blue') box(0, 0, W, H, '#3089ff0f')
   return canvas

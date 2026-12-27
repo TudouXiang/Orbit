@@ -280,3 +280,46 @@
     transition: none;
   }
 }
+
+.pl-head > div:last-child {
+  flex-wrap: wrap;
+}
+.pl-version {
+  font-size: 11px;
+  margin-left: 0.7em;
+  font-weight: 450;
+  color: var(--dim);
+}
+.pl-editor {
+  resize: vertical;
+  min-height: 105px;
+  font:
+    13px/1.55 Consolas,
+    monospace;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: inherit;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  width: 100%;
+}
+.pl-rule,
+.pl-history > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.pl-detail small {
+  color: var(--dim);
+  line-height: 1.65;
+}
+.pl-detail .pair {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .pl-head .lab-button svg {
+    display: none;
+  }
+}

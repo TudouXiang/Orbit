@@ -76,8 +76,7 @@ let state,
 const services = () => state.config.services || []
 function indexState() {
   serviceIndex = new Map(services().map((s) => [s.port, s]))
-  // Discard presentation data on every snapshot. Process names, permissions
-  // and routes can change even if the saved services have not.
+  // Process names, permissions and routes can change independently of services.
   serviceCache = new Map()
   listenerIndex = new Map((state.ports || []).map((l) => [l.port, l]))
   mountIndex = new Map((state.config.mounts || []).map((m) => [m.local, m]))
@@ -271,25 +270,91 @@ function toast(message, bad = false, mark = '') {
   effects.notify(el, bad)
 }
 function interval() {
-  return Number(localStorage.orbitInterval ?? 15)
+  const seconds = Number(localStorage.orbitInterval ?? 15)
+  return [0, 5, 15, 30, 60].includes(seconds) ? seconds : 15
 }
 const isSelecting = () =>
   CSS.supports('selector(select:open)') ? !!document.querySelector('select:open') : false
-function schedule() {
+let streamController, streamConnected = false, retryStreamAt = 0
+const canRefresh = () =>
+  !document.hidden &&
+  !document.documentElement.classList.contains('viewing') &&
+  !busy &&
+  (!modal.open || modal.querySelector('#trend-panel')) &&
+  menu.hidden &&
+  !isSelecting()
+
+function stopRefresh() {
   clearTimeout(refreshTimer)
-  if (interval() > 0)
-    refreshTimer = setTimeout(() => {
-      if (
-        !document.hidden &&
-        !document.documentElement.classList.contains('viewing') &&
-        !busy &&
-        (!modal.open || modal.querySelector('#trend-panel')) &&
-        menu.hidden &&
-        !isSelecting()
-      )
-        refresh()
-      else schedule()
-    }, interval() * 1000)
+  streamController?.abort()
+  streamController = null
+  streamConnected = false
+}
+
+function schedule() {
+  stopRefresh()
+  const seconds = interval()
+  if (!seconds || document.hidden) return
+  if (
+    state?.canStream &&
+    !state.preview &&
+    Date.now() >= retryStreamAt &&
+    typeof ReadableStream !== 'undefined' &&
+    typeof TextDecoder !== 'undefined' &&
+    typeof AbortController !== 'undefined'
+  ) {
+    const controller = new AbortController()
+    streamController = controller
+    streamState(state, seconds, controller, (next) => {
+      if (controller !== streamController || !canRefresh() || loading) return
+      displayState(next, false)
+      if (page === 'units') loadUnits(true).then(render)
+    }, () => {
+      if (controller !== streamController) return
+      streamConnected = true
+      showTime()
+    }).catch(() => {}).finally(() => {
+      // Intentional aborts (manual refresh, navigation away, tab hidden)
+      // must never restart an old stream or override a newer HTTP read.
+      if (controller !== streamController) return
+      retryStreamAt = Date.now() + 60000
+      schedule()
+      if (state) showTime()
+    })
+    return
+  }
+  refreshTimer = setTimeout(() => {
+    if (canRefresh()) refresh()
+    else schedule()
+  }, seconds * 1000)
+}
+
+function displayState(data, manual) {
+  const first = !state
+  // Shallow SSE patches preserve untouched values. Reuse the service index
+  // and ordinary rows when only counters or the sample time have changed.
+  const reindex = first || Object.keys(data).some(
+    (key) => key !== 'collectedAt' && key !== 'metrics' && state[key] !== data[key],
+  )
+  state = data
+  if (reindex) indexState()
+  if (page === 'plugins' && typeof pluginDesk !== 'undefined') pluginDesk.sync()
+  work.sample(first)
+  if (page === 'history') journal.load(manual)
+  if (first && location.hash === '#launch') queueMicrotask(quick.show)
+  const time = new Date(data.collectedAt || Date.now())
+  if (time.getTime() !== sampleTime?.getTime()) trends.record(data.metrics, time.getTime())
+  sampleTime = time
+  machine()
+  showTime()
+  $('#error').textContent = data.warning || ''
+  render()
+  if (manual) {
+    bench.refresh()
+    scene.signal()
+    effects.scan()
+    toast('状态已刷新')
+  }
 }
 function refresh(manual = false, force = manual) {
   if (loading) {
@@ -298,33 +363,16 @@ function refresh(manual = false, force = manual) {
     return loading.then(() => refresh(true))
   }
   if (manual) $('[data-do="refresh"]').classList.add('spin')
+  stopRefresh()
   const request = firstRead || api(force ? 'state?fresh=1' : 'state')
   firstRead = null
   loading = Promise.all([request, page === 'units' ? loadUnits(true) : null])
     .then(([data]) => {
-      const first = !state
-      state = data
-      indexState()
-      if (page === 'plugins' && typeof pluginDesk !== 'undefined') pluginDesk.sync()
-      work.sample(first)
-      if (page === 'history') journal.load(manual)
-      if (first && location.hash === '#launch') queueMicrotask(quick.show)
-      const time = new Date(data.collectedAt || Date.now())
-      if (time.getTime() !== sampleTime?.getTime()) trends.record(data.metrics, time.getTime())
-      sampleTime = time
-      machine()
-      showTime()
-      $('#error').textContent = data.warning || ''
-      render()
-      if (manual) {
-        bench.refresh()
-        scene.signal()
-        effects.scan()
-        toast('状态已刷新')
-      }
+      displayState(data, manual)
       return true
     })
     .catch((e) => {
+      retryStreamAt = Date.now() + 60000
       if (manual) toast('刷新失败', true)
       $('#error').textContent = '无法更新，请检查 Orbit 是否正在运行。' + e.message
       if (!state) $('#machine').textContent = '暂时无法连接本机'
@@ -426,7 +474,7 @@ function serviceRow(s) {
   const current = status(s)
   const pin = work.pinMark(s)
   // A probe result, expiring lease or plug-in theme can change between
-  // polls. Only reuse ordinary rows while filtering the current snapshot.
+  // polls. Reuse ordinary rows only while service inputs remain unchanged.
   if (m || state.processes?.[s.port]?.toolID) return serviceMarkup(s, m, current, pin)
   const entry = serviceEntry(s)
   if (!entry.html || entry.pin !== pin || entry.current !== current) {
@@ -746,7 +794,7 @@ function render() {
 function showTime() {
   $('footer').innerHTML =
     '<span><i></i> ' +
-    (interval() ? interval() + ' 秒自动刷新' : '手动刷新') +
+    (streamConnected ? '实时同步 · ' + interval() + ' 秒' : interval() ? interval() + ' 秒自动刷新' : '手动刷新') +
     '</span><span>更新于 ' +
     sampleTime.toLocaleTimeString('zh-CN', { hour12: false }) +
     '</span>'
@@ -1353,8 +1401,20 @@ document.addEventListener('keydown', (e) => {
 })
 window.addEventListener('scroll', () => (menu.hidden = true))
 window.addEventListener('resize', () => (menu.hidden = true))
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && interval() && !busy && !modal.open) refresh()
+function resumeRefresh() {
+  if (document.hidden || !interval()) return stopRefresh()
+  if (!busy && !modal.open) refresh()
+  else schedule()
+}
+document.addEventListener('visibilitychange', resumeRefresh)
+window.addEventListener('pagehide', stopRefresh)
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) resumeRefresh()
+})
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'orbitInterval') return
+  schedule()
+  if (state) showTime()
 })
 if (typeof wardrobe !== 'undefined') wardrobe.init()
 navigate()
