@@ -17,9 +17,10 @@ import (
 // Management requires a separate, explicit binding. An existing preview file
 // must never gain privileges when the binary is upgraded.
 type tailAccess struct {
-	Host    string `json:"host"`
-	Account string `json:"account"`
-	owner   bool
+	Host         string `json:"host"`
+	Account      string `json:"account"`
+	DefaultHTTPS bool   `json:"defaultHTTPS,omitempty"`
+	owner        bool
 }
 
 func loadTailAccess(file string) tailAccess {
@@ -41,6 +42,19 @@ func loadTailAccess(file string) tailAccess {
 		return tailAccess{}
 	}
 	return p
+}
+
+// Only the standard owner binding can opt in to the same machine's HTTPS
+// root. Never infer a second origin from the client's forwarded headers.
+func (s *Server) ownerDNS(a tailAccess) string {
+	if !a.owner || s.port != 9780 || len(a.Account) != 64 {
+		return ""
+	}
+	host, port, err := net.SplitHostPort(a.Host)
+	if err != nil || port != "9780" || !tailHostname.MatchString(host) || !strings.HasSuffix(host, ".ts.net") {
+		return ""
+	}
+	return host
 }
 
 type servePeerKey struct{}

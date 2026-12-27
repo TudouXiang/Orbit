@@ -22,7 +22,9 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](../deploy/lubanc
 
 使用默认端口时，先确认 Serve 的 9780 端口空闲，再在主机上运行 `tailscale serve --bg --https=9780 http://127.0.0.1:9780`。使用同一账号的设备连接 Tailscale 后，在浏览器打开命令返回的 HTTPS 地址。若主机设置了登录密码，仍需登录。入口依赖 [Serve 的用户身份头](https://tailscale.com/docs/features/tailscale-serve)，带标签且没有用户身份的设备无法使用。不要使用 Funnel 或原始 TCP 转发。
 
-关闭该入口可运行 `tailscale serve --https=9780 off`。后台规则独立于 Orbit 进程，在停用 Orbit 或更换本机端口前应先关闭。若要同时撤销应用授权，移走账号绑定文件并重启 Orbit。
+需要直接用设备域名打开 Orbit 时，可在原 `services.json.owner` 中增加 `"defaultHTTPS": true`，保留带 `:9780` 的 `host` 和原账号，重启 Orbit。确认 443 空闲且没有 Funnel 后，在主机上运行 `tailscale serve --bg --https=443 --set-path=/ http://127.0.0.1:9780`。已有指向此面板的 443 私网根映射时无需重建。现在可同时使用 `https://device.example.ts.net/` 和原端口。两个入口各自校验请求来源。若 443 已用于其他服务，请保留其配置。参见[双入口验收和撤销方法](../deploy/lubancat/README.md#默认-https-首页)。
+
+关闭 9780 入口可运行 `tailscale serve --https=9780 off`。后台规则独立于 Orbit 进程，在停用 Orbit 或更换本机端口前应先关闭。若要同时撤销应用授权，移走账号绑定文件并重启 Orbit。
 
 ## 设置
 
@@ -36,7 +38,7 @@ LubanCat 的安装、备份和升级见 [LubanCat 维护说明](../deploy/lubanc
 
 在「设置 → 插件设置 → Magpie」中可以更换这台设备的 WebKey。仅显示是否配置和运行状态。输入两遍新值，确认允许重启后保存。WebKey 为 16–4096 个英文字母、数字或 `-._~`。更新前请保存工作，运行中的网页和 API 会一起短暂中断，已停止时仅更新配置。Windows 写入原来的 Magpie.url，LubanCat 通过专用助手更新服务环境。WebKey 与 API 网关令牌、面板密码相互独立。
 
-Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保留设备所有者绑定。Orbit 在 9780 按 Tailscale HTTPS 入口区分服务。点击「设置 → 插件设置 → 原 Harbor 入口」可单独开关或打开原地址。只接受同一所属账号的 Serve 连接，拒绝 Funnel。Magpie Web 8443、Paseo 8444、MetaCubeXD 8447 分别对应本机 3430、6767、9098。MetaCubeXD 保留同源的 /mihomo/ 控制器。原 443 首页跳转到 Orbit，/magpie、/paseo、/clash 保留跳转。443 开关只控制首页和短链接。Paseo 的独立 6767 共享仍在 Tailscale 列表中单独控制。
+Windows 迁移节点需在本机配置中显式启用 `"gateway": true`，并保留设备所有者绑定。Orbit 在 9780 按 Tailscale HTTPS 入口区分服务。点击「设置 → 插件设置 → 原 Harbor 入口」可单独开关或打开原地址。只接受同一所属账号的 Serve 连接，拒绝 Funnel。Magpie Web 8443、Paseo 8444、MetaCubeXD 8447 分别对应本机 3430、6767、9098。MetaCubeXD 保留同源的 /mihomo/ 控制器。原 443 首页默认跳转到 9780，开启 `defaultHTTPS` 后直接显示 Orbit。/magpie、/paseo、/clash 保留跳转。443 开关只控制首页和短链接。Paseo 的独立 6767 共享仍在 Tailscale 列表中单独控制。
 
 这组入口依赖 Orbit 运行。桌面端退出后重新打开 Orbit.exe 即可恢复，无须手动重挂。不要同时运行旧 Harbor 的规则同步程序。原入口发生冲突时会停止自动修改，请先核对其他服务的 Serve 配置。
 

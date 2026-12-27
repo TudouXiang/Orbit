@@ -16,8 +16,18 @@ func (s *Server) handler() http.Handler {
 	static := web.Handler()
 	access := loadTailAccess(s.file)
 	gateways := s.webGateways(access)
+	root := ""
+	if access.DefaultHTTPS {
+		root = s.ownerDNS(access)
+	}
+	suffix := ":" + strconv.Itoa(s.port)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if next := gateways[r.Host]; next != nil {
+		// Keep each origin exact, including for POSTs. Only the three legacy
+		// shortcuts still go through the redirect handler on the shared root.
+		binding := access
+		if root != "" && r.Host == root && (gateways[root] == nil || legacyShortcut(r.URL.Path) == 0) {
+			binding.Host = root
+		} else if next := gateways[r.Host]; next != nil {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -26,11 +36,10 @@ func (s *Server) handler() http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
-		suffix := ":" + strconv.Itoa(s.port)
 		remote := (r.Host != "127.0.0.1"+suffix && r.Host != "localhost"+suffix) || forwarded(r)
 		login := s.panel.current.Load()
 		if remote {
-			if !access.permits(r) || access.owner && s.password == "" && login == nil && !viaServe(r) {
+			if !binding.permits(r) || access.owner && s.password == "" && login == nil && !viaServe(r) {
 				http.Error(w, "此入口仅允许本机或已授权的 Tailscale 账号访问", 403)
 				return
 			}

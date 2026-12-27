@@ -38,15 +38,22 @@ func gatewayFor(remote int) gatewayEntry {
 }
 
 func (s *Server) gatewayDNS(a tailAccess) string {
-	if !a.owner || s.port != 9780 || len(a.Account) != 64 || !s.currentConfig().Gateway {
+	if !s.currentConfig().Gateway {
 		return ""
 	}
-	host, port, err := net.SplitHostPort(a.Host)
-	if err != nil || port != "9780" || !tailHostname.MatchString(host) || !strings.HasSuffix(host, ".ts.net") {
-		return ""
-	}
-	return host
+	return s.ownerDNS(a)
 }
+
+func legacyShortcut(path string) int {
+	path = strings.TrimSuffix(path, "/")
+	for _, e := range legacyEntries {
+		if e.path != "" && path == e.path {
+			return e.Remote
+		}
+	}
+	return 0
+}
+
 func legacyIndex(dns string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -55,16 +62,9 @@ func legacyIndex(dns string) http.Handler {
 			http.Error(w, "Method not allowed", 405)
 			return
 		}
-		path := strings.TrimSuffix(r.URL.Path, "/")
 		target := 9780
-		if path != "" {
-			target = 0
-			for _, e := range legacyEntries {
-				if path == e.path {
-					target = e.Remote
-					break
-				}
-			}
+		if r.URL.Path != "/" {
+			target = legacyShortcut(r.URL.Path)
 			if target == 0 {
 				http.NotFound(w, r)
 				return
@@ -176,6 +176,9 @@ func (s *Server) gatewaySettings(w http.ResponseWriter, r *http.Request, a tailA
 	s.markGateways(&t, a)
 	items := legacyEntries
 	for i, e := range items {
+		if e.Remote == 443 && a.DefaultHTTPS {
+			items[i].Name = "Orbit · 默认首页和短链接"
+		}
 		route, _ := t.routeAt(e.Remote, dns)
 		items[i].Enabled = route.Gateway
 		items[i].Conflict = route.Remote != 0 && !route.Gateway

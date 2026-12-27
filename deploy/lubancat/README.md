@@ -2,13 +2,30 @@
 
 ## 使用
 
-在已登录同一 Tailscale 账号的设备上打开 Tailscale Serve 显示的 9780 HTTPS 地址，即可直接管理服务。手机和电脑都无需再输入面板用户名或密码。
+在已登录同一 Tailscale 账号的设备上打开 Tailscale Serve 显示的 9780 HTTPS 地址，即可直接管理服务。启用[默认 HTTPS 首页](#默认-https-首页)后，也可以直接打开 `https://lubancat.example.ts.net/`，请将示例域名替换为设备的完整 MagicDNS 域名。
 
 右上角的「设置 → 账号与登录」可按需启用面板密码。登录默认关闭。若已启用，下面的免登录检查会提示需要登录，这是预期行为。设置内的「插件设置」可维护本机实例和连接，原生工具的账号与面板登录相互独立。
 
 面板由 systemd 以专用用户 `orbit` 启动，仅监听 `127.0.0.1:9780`。Tailscale Serve 单独维护 HTTPS 管理入口。面板的账号绑定存放在 `/var/lib/orbit/services.json.owner`，配置放在同目录的 `services.json`。主机名、所属账号或域名变化时要重新核对绑定和 Serve 配置。
 
 Magpie 的网页和 API 共用 `magpie.service`，操作其中一个会影响另一个。Mihomo 关联 `mihomo.service`，停止它可能中断代理连接。面板可以管理这两个系统服务，在自己的用户权限内托管程序，通过受限命令维护其他本机端口的共享。首页收录服务不会自动开放其端口。Windows 的插件实例、配置及密钥独立保留。面板正常退出时会撤销通过专用代理转发的“仅本人”共享。升级前记录这些入口，重启后按需重新开启。面板自身的 9780 入口是单独配置的。
+
+## 默认 HTTPS 首页
+
+此选项默认关闭。先确认 `:9780` 管理入口可用，并使用支持 `defaultHTTPS` 的 Orbit 版本。以下操作由板上管理员执行。
+
+1. 用 `tailscale serve status --json` 和 `tailscale funnel status` 核对 443 端口。若已有网站、TCP 转发、路径规则或 Funnel 占用，保留现状，继续使用 `:9780`。不要重置 Serve 或开放公网访问。
+2. 备份 `/var/lib/orbit/services.json.owner`，在原 JSON 对象中添加 `"defaultHTTPS": true`。保留原有的 `account` 和包含 `:9780` 的 `host`，文件属主仍为 `orbit:orbit`，权限为 `0600`。只读预览绑定不支持此选项。
+3. 选择可短暂中断托管服务的时间，执行 `systemctl restart orbit.service`，再次确认原入口可用。仅在 443 仍为空闲时，执行以下命令添加入口。
+
+```sh
+tailscale serve --bg --https=443 --set-path=/ http://127.0.0.1:9780
+tailscale serve status
+```
+
+在同一账号的电脑上运行 `python deploy/lubancat/check.py --default-https`。脚本先核对 9780 入口和 443 私网映射，再验证无端口首页和本人管理权限。跳转到其他地址会判定失败。面板启用密码时，请改用浏览器在两个入口分别登录验证。
+
+回退时先确认 443 仍只有本次添加的根路径规则，再执行 `tailscale serve --bg --https=443 --set-path=/ off`。移除 `defaultHTTPS` 字段并重启 Orbit，原有 9780 入口不受影响。
 
 ## Magpie WebKey
 
@@ -22,7 +39,7 @@ Magpie 的网页和 API 共用 `magpie.service`，操作其中一个会影响另
 
 ## Tailscale 控制与 SmartClash
 
-打开「Tailscale → 管理网络」检查板子的网络状态和出口节点。详见[权限与操作影响](../../docs/tailscale.md)。原有「端口共享」仍可单独使用。板上由 `orbit` 用户读取设备和偏好。只有受限助手可以修改连接、出口节点与指定网络开关，管理面板的 9780 映射仍需管理员单独维护。
+打开「Tailscale → 管理网络」检查板子的网络状态和出口节点。详见[权限与操作影响](../../docs/tailscale.md)。原有「端口共享」仍可单独使用。板上由 `orbit` 用户读取设备和偏好。只有受限助手可以修改连接、出口节点与指定网络开关，管理面板的 9780 和可选 443 映射仍需管理员单独维护。
 
 升级旧安装时，从已校验的包中一并替换以下两个文件。先确认 `/etc/sudoers.d/orbit` 已包含本仓库 `orbit.sudoers` 中对 `/opt/orbit/serve-control` 的授权。不要将整个 `tailscale` 命令交给免密 sudo。
 
@@ -99,4 +116,4 @@ tailscale serve --bg --https=9780 --set-path=/ http://127.0.0.1:9780
 tailscale serve status
 ```
 
-只需关闭管理入口时，先核对目标仍然是上面的本机服务，再执行 `tailscale serve --bg --https=9780 --set-path=/ off`。不要重置整台机器的其他共享。
+若要停用远程管理，先按上文撤销已启用的默认 HTTPS 首页。核对 9780 的目标仍为上面的本机服务后，再执行 `tailscale serve --bg --https=9780 --set-path=/ off`。不要重置整台机器的其他共享。
