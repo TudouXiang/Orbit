@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -45,8 +44,14 @@ const MaxBytes = 4 << 20
 const MaxNodes = 4096
 
 var (
-	errAddress = errors.New("请使用公网 HTTPS 订阅地址")
-	errFetch   = errors.New("订阅下载失败，请检查网址、证书或网络")
+	errAddress = errors.New("请使用公网 HTTPS 订阅地址，不支持本机、内网或保留地址")
+	errFetch   = errors.New("订阅下载失败，请检查网址或网络")
+	errPrivate = errors.New("订阅域名指向内网或保留地址，已阻止连接")
+	errDNS     = errors.New("未能解析订阅域名，请检查 DNS 和网络连接")
+	errFakeIP  = errors.New("检测到代理 Fake-IP，无法获取已验证的公网地址，请检查加密 DNS 或粘贴订阅内容")
+	errTLS     = errors.New("订阅服务器证书验证失败，请检查域名、系统时间或证书")
+	errConnect = errors.New("无法连接订阅服务器，请检查网络或稍后重试")
+	errTimeout = errors.New("订阅下载超时，请稍后重试")
 	errSize    = errors.New("订阅过大，最多 4 MiB、4096 条节点")
 	errEmpty   = errors.New("没有找到支持的有效节点，请确认订阅格式或套餐是否过期")
 )
@@ -59,7 +64,7 @@ var reserved = []netip.Prefix{
 	netip.MustParsePrefix("192.0.0.0/24"),
 	netip.MustParsePrefix("192.0.2.0/24"),
 	netip.MustParsePrefix("192.88.99.0/24"),
-	netip.MustParsePrefix("198.18.0.0/15"),
+	fakeRange,
 	netip.MustParsePrefix("198.51.100.0/24"),
 	netip.MustParsePrefix("203.0.113.0/24"),
 	netip.MustParsePrefix("240.0.0.0/4"),
@@ -129,37 +134,8 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-func dialPublic(ctx context.Context, network, addr string) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil || !publicHost(host) {
-		return nil, errAddress
-	}
-	addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-	if err != nil || len(addresses) == 0 {
-		return nil, errFetch
-	}
-	for _, ip := range addresses {
-		if !publicIP(ip) {
-			return nil, errAddress
-		}
-	}
-	dialer := net.Dialer{Timeout: 4 * time.Second}
-	for _, ip := range addresses {
-		// Pass a validated literal, not the hostname, to avoid a second lookup.
-		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-		if err == nil {
-			return conn, nil
-		}
-		if ctx.Err() != nil {
-			break
-		}
-	}
-	return nil, errFetch
-}
-
 var subscriptionHTTP = &http.Transport{
-	DialContext:            dialPublic,
-	TLSHandshakeTimeout:    6 * time.Second,
+	DialTLSContext:         dialSubscriptionTLS,
 	ResponseHeaderTimeout:  12 * time.Second,
 	MaxResponseHeaderBytes: 64 << 10,
 	DisableKeepAlives:      true,
@@ -190,8 +166,13 @@ func fetch(ctx context.Context, rawURL, source string, transport http.RoundTripp
 	resp, err := client.Do(req)
 	if err != nil {
 		// url.Error embeds query credentials. Never send it to the UI or logs.
-		if errors.Is(err, errAddress) {
-			return nil, Quota{}, errAddress
+		for _, reason := range []error{errAddress, errPrivate, errDNS, errFakeIP, errTLS, errConnect, errTimeout} {
+			if errors.Is(err, reason) {
+				return nil, Quota{}, reason
+			}
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, Quota{}, errTimeout
 		}
 		if ctx.Err() != nil {
 			return nil, Quota{}, ctx.Err()

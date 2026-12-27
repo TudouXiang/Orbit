@@ -176,8 +176,7 @@ const smartClashDesk = (() => {
   }
   function schedule() {
     clearTimeout(timer)
-    if (root && !document.hidden)
-      timer = setTimeout(() => refresh(true), data?.testing ? 1250 : data?.running ? 4500 : 15000)
+    if (root && !document.hidden) timer = setTimeout(() => refresh(true), data?.testing ? 900 : 1500)
   }
   async function refresh(live = false) {
     if (!root || polling || busy || demo) return
@@ -185,8 +184,11 @@ const smartClashDesk = (() => {
       v = latest
     polling = true
     try {
-      const d = await call(null, live && data ? '?live=1' : '')
-      if (s !== session || v !== latest) return
+      const d = await call(
+        null,
+        live && data ? '?live=1&since=' + encodeURIComponent(data.stamp || '') : '',
+      )
+      if (s !== session || v !== latest || d.unchanged) return
       if (data && (dirty || q('dialog[open]')) && d.revision !== data.revision) {
         toast('配置已在其他窗口修改，请关闭编辑器并刷新')
         return
@@ -200,6 +202,7 @@ const smartClashDesk = (() => {
         if (!dirty && !q('dialog[open]')) render()
       } else {
         const changed =
+          data.stamp !== d.stamp ||
           data.running !== d.running ||
           data.direct !== d.direct ||
           data.proxied !== d.proxied ||
@@ -212,7 +215,11 @@ const smartClashDesk = (() => {
           data.chosen.node !== d.chosen.node ||
           Object.keys(d.samples).some((id) => data.samples[id]?.at !== d.samples[id].at)
         data = { ...data, ...d, pinned: d.pinned, until: d.until }
-        if (changed && !dirty && !q('dialog[open]')) {
+        if (changed && (dirty || q('dialog[open]'))) {
+          data.stamp = ''
+          return
+        }
+        if (changed) {
           const warning = q('.sc-runtime-warning')
           if (warning) {
             warning.hidden = !data.warning

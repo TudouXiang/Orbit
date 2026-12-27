@@ -2,21 +2,28 @@ package main
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 
 	"orbit/smartclash"
 )
 
 func init() {
+	port := 17891
+	if runtime.GOOS == "windows" || os.Getenv("ORBIT_SMARTCLASH_HOME") != "" {
+		port = 17890
+	}
 	registerPlugin(appPlugin{
-		appType: appType{ID: "smartclash", Name: "SmartClash", Group: "网络", Port: 17891, Mark: "bolt", Help: "跨订阅混合节点组，优先直连，按站点和延迟自动回退。", Docs: "https://wiki.metacubex.one/"},
+		appType: appType{ID: "smartclash", Name: "SmartClash", Group: "网络", Port: port, Mark: "bolt", Help: "跨订阅混合节点组，优先直连，按站点和延迟自动回退。", Docs: "https://wiki.metacubex.one/"},
 		order:   16, native: true, recommended: true,
 	})
 }
 
 type smartModule struct {
 	mu      sync.RWMutex
-	service *smartclash.Service
+	service *smartclash.Shared
 }
 
 func (s *Server) configureSmartClash(enabled bool) {
@@ -28,8 +35,13 @@ func (s *Server) configureSmartClash(enabled bool) {
 		m.service = nil
 	}
 	if enabled && m.service == nil {
-		m.service = smartclash.Open(s.file+".smartclash", 17891)
-		m.service.Run()
+		dir, port := s.file+".smartclash", 17891
+		if shared := os.Getenv("ORBIT_SMARTCLASH_HOME"); shared != "" {
+			dir, port = shared, 17890
+		} else if base, err := os.UserConfigDir(); err == nil && filepath.Clean(s.file) == filepath.Join(base, "Orbit", "services.json") {
+			dir, port = smartclash.DefaultDir(), 17890
+		}
+		m.service = smartclash.Join(dir, port)
 	}
 }
 func (s *Server) smartClashAPI(w http.ResponseWriter, r *http.Request) {

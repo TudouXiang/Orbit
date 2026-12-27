@@ -262,6 +262,7 @@ type rankCache struct {
 	until int64
 }
 type router struct {
+	updates                 uint64
 	mu                      sync.Mutex
 	plan                    *plan
 	samples                 map[string]health
@@ -339,6 +340,7 @@ func (r *router) sample(id string, ms int, at int64) {
 		return
 	}
 	h := r.samples[id]
+	r.updates++
 	h.At = at
 	if ms <= 0 {
 		h.Fails++
@@ -520,6 +522,7 @@ func (r *router) candidates(network, addr string) []string {
 	return ids
 }
 func (r *router) add(e logEntry) {
+	r.updates++
 	r.events = append(r.events, e)
 	if len(r.events) > 160 {
 		copy(r.events, r.events[len(r.events)-128:])

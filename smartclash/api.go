@@ -29,30 +29,22 @@ type command struct {
 	Rules       []Rule      `json:"rules"`
 }
 
-func (s *Service) view(light bool) any {
+func (s *Service) view(light bool) any { return s.snapshot(light, "") }
+
+func (s *Service) snapshot(light bool, since string) any {
 	s.capture.RLock()
 	defer s.capture.RUnlock()
 	v := s.live.Load()
 	r := v.rt
 	out := map[string]any{"revision": v.c.Revision, "enabled": v.c.Enabled, "running": v.gw != nil && (v.core == nil || v.core.Alive()), "warning": v.warning, "testing": s.testing.Load(), "progress": s.progress.Load(), "total": s.total.Load(), "rollback": v.rollback}
-	if !light {
-		sources := make([]any, 0, len(v.c.Sources))
-		for _, f := range v.c.Sources {
-			nodes := make([]any, 0, len(f.Nodes))
-			for _, n := range f.Nodes {
-				nodes = append(nodes, map[string]any{"id": n.ID, "name": n.Name, "source": n.Source, "region": n.Region, "city": n.City, "type": n.Type, "udp": n.UDP, "rate": n.Rate})
-			}
-			sources = append(sources, map[string]any{"id": f.ID, "name": f.Name, "remote": f.URL != "", "updated": f.Updated, "disabled": f.Disabled, "quota": f.Quota, "nodes": nodes})
-		}
-		out["core"] = runner.Binary() != ""
-		out["sources"] = sources
-		out["groups"] = v.c.Groups
-		out["rules"] = v.c.Rules
-		out["preferences"] = v.c.Preferences
-	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	now := time.Now().Unix()
+	stamp := v.c.Revision + "." + strconv.FormatUint(r.updates, 36) + "." + strconv.Itoa(int(out["progress"].(int32))) + "." + strconv.FormatBool(out["testing"].(bool)) + "." + strconv.FormatBool(out["running"].(bool)) + "." + strconv.FormatInt(now/15, 36)
+	if since != "" && since == stamp {
+		r.mu.Unlock()
+		return map[string]any{"unchanged": true}
+	}
+	out["stamp"] = stamp
 	chosen, _ := r.chooseLocked("tcp", "", now)
 	out["chosen"] = chosen
 	if r.pinned.until > now {
@@ -82,6 +74,22 @@ func (s *Service) view(light bool) any {
 		good[g.ID] = n
 	}
 	out["good"] = good
+	r.mu.Unlock()
+	if !light {
+		sources := make([]any, 0, len(v.c.Sources))
+		for _, f := range v.c.Sources {
+			nodes := make([]any, 0, len(f.Nodes))
+			for _, n := range f.Nodes {
+				nodes = append(nodes, map[string]any{"id": n.ID, "name": n.Name, "source": n.Source, "region": n.Region, "city": n.City, "type": n.Type, "udp": n.UDP, "rate": n.Rate})
+			}
+			sources = append(sources, map[string]any{"id": f.ID, "name": f.Name, "remote": f.URL != "", "updated": f.Updated, "disabled": f.Disabled, "quota": f.Quota, "nodes": nodes})
+		}
+		out["core"] = runner.Binary() != ""
+		out["sources"] = sources
+		out["groups"] = v.c.Groups
+		out["rules"] = v.c.Rules
+		out["preferences"] = v.c.Preferences
+	}
 	return out
 }
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +123,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"choice": d, "ids": ids, "cached": cached, "direct": direct})
 			return
 		}
-		_ = json.NewEncoder(w).Encode(s.view(light))
+		_ = json.NewEncoder(w).Encode(s.snapshot(light, r.URL.Query().Get("since")))
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -231,6 +239,7 @@ func (s *Service) edit(v *runtime, a command) error {
 			return errors.New("节点不存在或时长无效")
 		}
 		until := time.Now().Unix() + int64(a.Minutes)*60
+		r.updates++
 		if a.Op == "pin" {
 			r.pinned = memory{a.ID, until}
 		} else {
@@ -248,6 +257,7 @@ func (s *Service) edit(v *runtime, a command) error {
 		clear(r.sites)
 		clear(r.faults)
 		r.events = nil
+		r.updates++
 		r.direct = 0
 		r.proxied = 0
 		r.failed = 0
