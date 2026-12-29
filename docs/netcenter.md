@@ -8,7 +8,13 @@
 
 Windows 使用 [GetIfTable2](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-getiftable2) 返回的 [MIB_IF_ROW2](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/ns-netioapi-mib_if_row2) 字节计数。Linux 读取 [内核网卡统计](https://docs.kernel.org/networking/statistics.html) 和 sysfs。Tailscale 使用用户态网络时，系统可能没有独立接口。虚拟接口与物理接口会重复统计同一流量，因此页面按接口分别展示。
 
-页面可见时每两秒取样，按实际间隔计算速率。多标签页在一秒内共享一次采样。首个样本、计数器重置或长时间离开页面后，需要再一次取样才能显示速率。离开或隐藏页面会暂停采样。
+页面可见时默认每两秒取样，按实际间隔计算速率。多标签页在一秒内共享一次采样。首个样本、计数器重置或长时间离开页面后，需要再一次取样才能显示速率。离开或隐藏页面会暂停采样。
+
+## 远程省流
+
+手机通过 Tailscale 打开 Orbit 时，可在「设置」里开启「远程省流」。开关保存在当前浏览器，同源标签页会同步。主页自动刷新的最短间隔为 30 秒，手动刷新保持原样。网络质量和 Mihomo 每 10 秒取样，工作台设备页每 60 秒刷新。关闭后恢复原来的刷新偏好。
+
+这个选项只调整页面请求。它不会替你关闭业务检测或改变主机的选线策略。要减少自动测速，请另行打开[智能分流的低带宽模式](smartclash.md)。
 
 ## 业务检测与每日简报
 

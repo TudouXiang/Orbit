@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +27,40 @@ type fleetNodes struct {
 	requests  chan struct{}
 }
 
+// pathKind distinguishes a currently active direct path from DERP. Home relay
+// codes are not routing evidence when a peer is idle or has no current path.
+func pathKind(online, active bool, current, peerRelay, relay string, private func(string) bool) string {
+	if !online || !active {
+		return "none"
+	}
+	if current != "" {
+		host, _, err := net.SplitHostPort(current)
+		if err == nil && private(host) {
+			return "lan"
+		}
+		return "direct"
+	}
+	if peerRelay != "" {
+		return "peer-relay"
+	}
+	if relay != "" {
+		return "derp"
+	}
+	return "active"
+}
+
+func privateEndpoint(host string) bool {
+	if host == "localhost" {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	return ip.IsPrivate() || ip.IsLinkLocalUnicast()
+}
+
 type fleetNode struct {
 	ID     string `json:"id"`
 	DNS    string `json:"dns"`
@@ -41,15 +76,36 @@ type nodeIdentity struct {
 	ID, DNSName        string
 	TailscaleIPs, Tags []string
 	UserID             uint64
+	AltSharerUserID    uint64
 	Online             bool
+	ShareeNode         bool
+	Expired            bool
 }
 
 var errNodeAccess = errors.New("请检查 Tailscale 连接并使用本人账号登录未标记的设备")
 var errNodeChanged = errors.New("设备或服务已变化，请刷新后再试")
 
+// peerRelation describes identity only. It never assumes that a shared,
+// tagged or expired node belongs to the device owner or is remotely operable.
+func peerRelation(self nodeIdentity, peer nodeIdentity) string {
+	if peer.Expired {
+		return "expired"
+	}
+	if peer.ShareeNode {
+		return "shared"
+	}
+	if self.UserID != 0 && len(self.Tags) == 0 && len(peer.Tags) == 0 && peer.UserID == self.UserID && peer.ID != self.ID {
+		return "owner"
+	}
+	if len(peer.Tags) > 0 {
+		return "tagged"
+	}
+	return "other"
+}
+
 func (p nodeIdentity) node() (fleetNode, bool) {
 	name := strings.ToLower(strings.TrimSuffix(p.DNSName, "."))
-	if p.UserID == 0 || p.ID == "" || len(p.Tags) > 0 || !tailHostname.MatchString(name) || !strings.HasSuffix(name, ".ts.net") || strings.Count(name, ".") < 3 {
+	if p.AltSharerUserID != 0 || p.UserID == 0 || p.ID == "" || len(p.Tags) > 0 || p.ShareeNode || p.Expired || !tailHostname.MatchString(name) || !strings.HasSuffix(name, ".ts.net") || strings.Count(name, ".") < 3 {
 		return fleetNode{}, false
 	}
 	for _, ip := range p.TailscaleIPs {
@@ -86,7 +142,7 @@ func discoverFleetNodes(run tailRunner) (fleetInventory, error) {
 	out.Self = self
 	out.Peers = make([]fleetNode, 0, len(status.Peer))
 	for _, p := range status.Peer {
-		if p.UserID != status.Self.UserID || p.ID == status.Self.ID {
+		if peerRelation(status.Self, p) != "owner" {
 			continue
 		}
 		peer, ok := p.node()

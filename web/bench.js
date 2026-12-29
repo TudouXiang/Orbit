@@ -26,7 +26,7 @@ const bench = (() => {
     integrations: 'ntfy Gatus Syncthing Backrest 服务 工具 连接',
     plugins: '扩展 插件 启停 本机安装 模块',
     network: '网速 延迟 网络质量 自动切换',
-    smartclash: 'SmartClash SmartRoute 节点组 智能分流 订阅 代理 机场 直连',
+    smartclash: 'SmartClash SmartRoute 节点组 智能分流 订阅 代理 机场 直连 DNS 访问路径 网关清单 出口协同 OxiDNS',
     tailnet: 'Tailscale 网络管理 Exit Node 出口节点 局域网 DNS 子网路由 设备列表',
     mihomo: 'Mihomo Clash MetaCubeXD 代理 节点 规则 连接 订阅 Tun 控制器 参数',
     devices: '远程 唤醒 WOL 定时 电脑',
@@ -137,5 +137,9 @@ const bench = (() => {
   function refresh() {
     if (host?.refresh) selected === 'plugins' ? host.refresh(true) : host.refresh()
   }
-  return { labels, marks, tags, has, switchTo, render, refresh }
+  function bandwidthChanged() {
+    if (document.hidden) return
+    if (host?.bandwidthChanged) host.bandwidthChanged()
+  }
+  return { labels, marks, tags, has, switchTo, render, refresh, bandwidthChanged }
 })()

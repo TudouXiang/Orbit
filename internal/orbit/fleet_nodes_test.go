@@ -322,3 +322,72 @@ func BenchmarkFleetNodeDiscovery(b *testing.B) {
 		}
 	})
 }
+
+func TestFleetPeerIdentityBoundary(t *testing.T) {
+	self := nodeIdentity{ID: "self", UserID: 42, Tags: []string{"tag:device"}}
+	for _, tc := range []struct {
+		name, relation string
+		peer           nodeIdentity
+	}{
+		{"owner", "other", nodeIdentity{ID: "a", UserID: 42}},
+		{"shared", "shared", nodeIdentity{ID: "b", UserID: 42, ShareeNode: true}},
+		{"expired-tagged", "expired", nodeIdentity{ID: "b", Tags: []string{"tag:server"}, Expired: true}},
+		{"tagged", "tagged", nodeIdentity{ID: "b", UserID: 42, Tags: []string{"tag:server"}}},
+		{"other", "other", nodeIdentity{ID: "b", UserID: 12}},
+		{"unknown-user", "other", nodeIdentity{ID: "b"}},
+		{"self", "other", nodeIdentity{ID: "self", UserID: 42}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := peerRelation(self, tc.peer); got != tc.relation {
+				t.Fatal(got, tc.relation)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		peer nodeIdentity
+		want int
+	}{
+		{"owner", nodeIdentity{ID: "a", UserID: 42}, 1},
+		{"shared", nodeIdentity{ID: "a", UserID: 42, ShareeNode: true}, 0},
+		{"expired", nodeIdentity{ID: "a", UserID: 42, Expired: true}, 0},
+		{"tagged", nodeIdentity{ID: "a", UserID: 42, Tags: []string{"tag:server"}}, 0},
+		{"other", nodeIdentity{ID: "a", UserID: 12}, 0},
+		{"missing", nodeIdentity{ID: "", UserID: 42}, 0},
+	} {
+		t.Run("discovery-"+tc.name, func(t *testing.T) {
+			selfjson, _ := json.Marshal(map[string]any{"BackendState": "Running", "Self": map[string]any{"ID": "self", "UserID": 42, "DNSName": "self.lab.ts.net.", "Online": true, "TailscaleIPs": []string{"100.88.1.1"}}, "Peer": map[string]any{tc.name: map[string]any{"ID": tc.peer.ID, "UserID": tc.peer.UserID, "ShareeNode": tc.peer.ShareeNode, "Expired": tc.peer.Expired, "Tags": tc.peer.Tags, "DNSName": "pc-001.lab.ts.net.", "Online": true, "TailscaleIPs": []string{"100.88.1.2"}}}})
+			v, err := discoverFleetNodes(func(...string) ([]byte, error) { return selfjson, nil })
+			if err != nil || len(v.Peers) != tc.want {
+				t.Fatal(err, len(v.Peers), tc.want)
+			}
+		})
+	}
+}
+
+func TestPeerPathKind(t *testing.T) {
+	cases := []struct {
+		name                        string
+		online, active              bool
+		cur, peerRelay, relay, want string
+	}{
+		{"inactive", true, false, "192.168.1.1:41641", "", "hkg", "none"},
+		{"offline", false, true, "192.168.1.1:41641", "", "hkg", "none"},
+		{"lan", true, true, "192.168.1.1:41641", "", "hkg", "lan"},
+		{"lan-v6", true, true, "[fe80::1]:41641", "", "hkg", "lan"},
+		{"private-v6", true, true, "[fd7a:115c:a1e0::2]:41641", "", "hkg", "lan"},
+		{"mapped-private-v4", true, true, "[::ffff:192.168.1.1]:41641", "", "hkg", "lan"},
+		{"direct", true, true, "203.0.113.42:41641", "", "sin", "direct"},
+		{"peer-relay", true, true, "", "192.168.1.2:41641", "sin", "peer-relay"},
+		{"derp", true, true, "", "", "hkg", "derp"},
+		{"derp-no-region", true, true, "", "", "", "active"},
+		{"bad", true, true, "not address", "", "", "direct"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pathKind(tc.online, tc.active, tc.cur, tc.peerRelay, tc.relay, privateEndpoint); got != tc.want {
+				t.Fatal(got, tc.want)
+			}
+		})
+	}
+}

@@ -35,10 +35,15 @@ const fleet = (() => {
     controller = new AbortController()
     host.addEventListener('click', click, { signal: controller.signal })
     document.addEventListener('visibilitychange', poll, { signal: controller.signal })
-    timer = setInterval(poll, 15000)
+    schedulePoll()
     return refresh()
   }
+  function schedulePoll() {
+    clearTimeout(timer)
+    if (!document.hidden) timer = setTimeout(poll, !mobile && state?.lowBandwidth ? 60000 : 15000)
+  }
   function poll() {
+    schedulePoll()
     if (document.hidden || modal.open || data?.locked) return
     refresh()
     if (nodes && !nodes.busy) loadNodes()
@@ -50,7 +55,7 @@ const fleet = (() => {
   function hide() {
     clearNodes()
     controller?.abort()
-    clearInterval(timer)
+    clearTimeout(timer)
     host = data = pending = null
   }
   async function refresh(force = false) {
@@ -371,7 +376,7 @@ const fleet = (() => {
     // re-check the full list every minute, and poll offline peers more often.
     const status = !fresh && (local || selected()?.online) ? read() : null
     try {
-      const maxAge = local || selected()?.online ? 55000 : 12000
+      const maxAge = !mobile && state?.lowBandwidth ? 115000 : local || selected()?.online ? 55000 : 12000
       if (fresh || !view.listedAt || Date.now() - view.listedAt >= maxAge) {
         try {
           const list = await api('fleet/nodes' + (fresh ? '?fresh=1' : ''), undefined, load.signal)
@@ -789,5 +794,5 @@ const fleet = (() => {
       { once: true },
     )
   }
-  return { show, hide, refresh }
+  return { show, hide, refresh, bandwidthChanged: schedulePoll }
 })()

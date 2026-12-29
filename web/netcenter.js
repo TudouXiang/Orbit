@@ -30,6 +30,7 @@ const netcenter = (() => {
   let previous, series, activeName, portsKey, adapters, rates, chartSeconds, lastSummary
   let groups, chosen, target, picks, nodes, peers, pageSize
   const find = (selector) => root.querySelector(selector)
+  const sampleSeconds = () => (state?.lowBandwidth ? 10 : 2)
   const activeGroup = () => groups?.find((g) => g.name === chosen)
   const targetTitle = (id) => model.targets.find((t) => t.id === id)?.name || ''
 
@@ -140,6 +141,9 @@ const netcenter = (() => {
     refresh()
   }
 
+  function displayCadence() {
+    find('#nc-live-state').textContent = adapters.filter((p) => p.up).length + ' 个已连接 · 每 ' + sampleSeconds() + ' 秒更新'
+  }
   async function sample() {
     clearTimeout(timer)
     if (sampling || document.hidden) return
@@ -158,7 +162,7 @@ const netcenter = (() => {
           !item.up ||
           !last?.up ||
           elapsed <= 0 ||
-          elapsed > 9 ||
+          elapsed > sampleSeconds() + 7 ||
           item.rx < last.rx ||
           item.tx < last.tx
         ) {
@@ -186,13 +190,13 @@ const netcenter = (() => {
       }
       for (const name of series.keys()) if (!rates.has(name)) series.delete(name)
       previous = snap
-      find('#nc-live-state').textContent = adapters.filter((p) => p.up).length + ' 个已连接 · 每 2 秒更新'
+      displayCadence()
       drawAdapters()
       if (
         (model?.watch || model?.automatic) &&
         !pending &&
         !modal.open &&
-        Date.now() - lastSummary >= 60000
+        Date.now() - lastSummary >= (state?.lowBandwidth ? 180000 : 60000)
       ) {
         lastSummary = Date.now()
         refresh()
@@ -202,7 +206,7 @@ const netcenter = (() => {
     } finally {
       if (gen === session) {
         sampling = false
-        if (!document.hidden) timer = setTimeout(sample, 2000)
+        if (!document.hidden) timer = setTimeout(sample, sampleSeconds() * 1000)
       }
     }
   }
@@ -273,7 +277,7 @@ const netcenter = (() => {
     const at = previous?.at - chartSeconds * 1000 * (1 - fraction)
     let best
     for (const p of points) if (Math.abs(p.at - at) < Math.abs((best?.at ?? Infinity) - at)) best = p
-    tip.hidden = !best || Math.abs(best.at - at) > 2500
+    tip.hidden = !best || Math.abs(best.at - at) > Math.max(2500, sampleSeconds() * 600)
     if (tip.hidden) return
     tip.style.left = Math.max(0, Math.min(rect.width - 162, e.clientX - rect.left)) + 'px'
     tip.textContent = clock(best.at) + ' · ↓ ' + format(best.rx, true) + '\n↑ ' + format(best.tx, true)
@@ -674,5 +678,9 @@ const netcenter = (() => {
       }
     }
   }
-  return { show, hide, refresh }
+  function bandwidthChanged() {
+    if (previous) displayCadence()
+    sample()
+  }
+  return { show, hide, refresh, bandwidthChanged }
 })()

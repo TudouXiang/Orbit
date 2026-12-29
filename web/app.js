@@ -269,9 +269,14 @@ function toast(message, bad = false, mark = '') {
   $('#toasts').append(el)
   effects.notify(el, bad)
 }
-function interval() {
+function preferredInterval() {
   const seconds = Number(localStorage.orbitInterval ?? 15)
   return [0, 5, 15, 30, 60].includes(seconds) ? seconds : 15
+}
+const lowBandwidth = () => localStorage.orbitLowBandwidth === '1'
+function interval() {
+  const seconds = preferredInterval()
+  return seconds && lowBandwidth() ? Math.max(30, seconds) : seconds
 }
 const isSelecting = () =>
   CSS.supports('selector(select:open)') ? !!document.querySelector('select:open') : false
@@ -337,6 +342,7 @@ function displayState(data, manual) {
     (key) => key !== 'collectedAt' && key !== 'metrics' && state[key] !== data[key],
   )
   state = data
+  state.lowBandwidth = lowBandwidth()
   if (reindex) indexState()
   if (page === 'plugins' && typeof pluginDesk !== 'undefined') pluginDesk.sync()
   work.sample(first)
@@ -1054,7 +1060,9 @@ function settings(tab = 'appearance', pluginID = '') {
     <label>山间氛围</label>
     <div class="choices" role="group" aria-label="山间氛围">${choices('weather', { glow: '萤火', petals: '落樱', snow: '飘雪', clear: '晴空' })}</div>
     <p class="hint" id="scene-hint"></p>
-    ${work.preferences()}<label>自动刷新<select name="seconds">${[0, 5, 15, 30, 60].map((n) => `<option value="${n}" ${n === interval() ? 'selected' : ''}>${n ? n + ' 秒' : '关闭'}</option>`).join('')}</select></label>
+    <label>远程省流<select name="lowBandwidth"><option value="0" ${lowBandwidth() ? '' : 'selected'}>关闭 · 流畅刷新</option><option value="1" ${lowBandwidth() ? 'selected' : ''}>开启 · 减少后台流量</option></select></label>
+    <p class="hint">仅影响此浏览器。开启后，主界面自动刷新最快每 30 秒一次，工作台降低轮询频率。后台测速请在智能分流设置中单独调整。</p>
+    ${work.preferences()}<label>自动刷新<select name="seconds">${[0, 5, 15, 30, 60].map((n) => `<option value="${n}" ${n === preferredInterval() ? 'selected' : ''}>${n ? n + ' 秒' : '关闭'}</option>`).join('')}</select></label>
     <details><summary>服务与网络说明</summary>
     <p>关联了系统服务或配置了托管程序才能启停。Tailscale 开关会立即在 Tailnet 内共享端口，访问范围遵循网络策略。请先为应用开启身份验证。</p>
     <p>HTTP 通过 HTTPS 反向代理，HTTPS 和 TCP 使用原始 TCP 转发。停止服务不会关闭共享。</p></details></section><section class="pref-body" data-pref-view="more" hidden></section></div>`,
@@ -1067,7 +1075,11 @@ function settings(tab = 'appearance', pluginID = '') {
       localStorage.orbitClicks = clicks
       localStorage.orbitSurface = surface
       localStorage.orbitInterval = f.get('seconds')
+      const wasSaving = lowBandwidth()
+      localStorage.orbitLowBandwidth = f.get('lowBandwidth') === '1' ? '1' : '0'
+      if (state) state.lowBandwidth = lowBandwidth()
       work.savePrefs(f)
+      if (wasSaving !== lowBandwidth()) bench.bandwidthChanged()
       schedule()
       showTime()
       modal.close()
@@ -1419,7 +1431,11 @@ window.addEventListener('pageshow', (event) => {
   if (event.persisted) resumeRefresh()
 })
 window.addEventListener('storage', (event) => {
-  if (event.key !== 'orbitInterval') return
+  if (event.key !== 'orbitInterval' && event.key !== 'orbitLowBandwidth') return
+  if (event.key === 'orbitLowBandwidth' && state) {
+    state.lowBandwidth = lowBandwidth()
+    bench.bandwidthChanged()
+  }
   schedule()
   if (state) showTime()
 })

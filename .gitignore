@@ -56,6 +56,7 @@ test-results/
 /examples/ollama.json
 /internal/orbit/mihomo.go
 /internal/orbit/mihomo_api_test.go
+/internal/orbit/mihomo_bandwidth_test.go
 /internal/orbit/mihomo_config.go
 /internal/orbit/mihomo_config_test.go
 /internal/orbit/mihomo_groups.go
@@ -86,6 +87,7 @@ test-results/
 /internal/orbit/plugin_smartclash_test.go
 /internal/orbit/plugin_syncthing.go
 /internal/orbit/plugin_tailscale.go
+/internal/orbit/plugin_tailscale_share_test.go
 /internal/orbit/plugin_tailscale_test.go
 /internal/orbit/tools_runtime.go
 /internal/orbit/tools_runtime_data.go
@@ -93,7 +95,15 @@ test-results/
 /internal/orbit/tools_runtime_windows_test.go
 /smartclash/api.go
 /smartclash/api_test.go
+/smartclash/child_other.go
+/smartclash/child_windows.go
+/smartclash/conditional_refresh_test.go
+/smartclash/dnsplan.go
+/smartclash/dnsplan_test.go
 /smartclash/e2e_test.go
+/smartclash/exitaware.go
+/smartclash/exitaware_test.go
+/smartclash/feed/conditional_test.go
 /smartclash/feed/feed_test.go
 /smartclash/feed/fetch.go
 /smartclash/feed/labels.go
@@ -101,12 +111,16 @@ test-results/
 /smartclash/feed/resolve.go
 /smartclash/feed/resolve_test.go
 /smartclash/feed/uri.go
+/smartclash/gateway/exit_test.go
 /smartclash/gateway/gateway_test.go
 /smartclash/gateway/handle.go
 /smartclash/gateway/identity_linux.go
 /smartclash/gateway/identity_linux_test.go
 /smartclash/gateway/identity_other.go
 /smartclash/gateway/origin_test.go
+/smartclash/gateway/real_dns.go
+/smartclash/gateway/real_dns_test.go
+/smartclash/gateway/resolver_perf_test.go
 /smartclash/gateway/route.go
 /smartclash/gateway/route_test.go
 /smartclash/gateway/server.go
@@ -116,6 +130,8 @@ test-results/
 /smartclash/imports_batch_test.go
 /smartclash/lock_linux.go
 /smartclash/lock_windows.go
+/smartclash/lowbandwidth_test.go
+/smartclash/performance_test.go
 /smartclash/policy.go
 /smartclash/policy_test.go
 /smartclash/runner/bridge.go
@@ -127,6 +143,8 @@ test-results/
 /smartclash/runner/runner_test.go
 /smartclash/service.go
 /smartclash/shared.go
+/smartclash/shared_handoff_test.go
+/smartclash/view_test.go
 /tests/mihomo.py
 /tests/mihomo_fixture.py
 /tests/plugin_views.py
